@@ -4,7 +4,7 @@ import { RangePicker, tint } from "../ui";
 
 type Mode = "attack" | "defence" | "overall";
 
-interface TeamFx { gw: number; opp: number; home: boolean; xgf: number; xga: number }
+interface TeamFx { gw: number; opp: number; home: boolean; xgf: number; xga: number; cs: number }
 
 export default function Fixtures() {
   const { d, from, to } = useApp();
@@ -16,10 +16,11 @@ export default function Fixtures() {
     for (const f of d.fc.fixtures) {
       if (f.gw < from || f.gw > to) continue;
       const add = (t: number, x: TeamFx) => byTeam.set(t, [...(byTeam.get(t) ?? []), x]);
-      add(f.home, { gw: f.gw, opp: f.away, home: true, xgf: f.xg_home, xga: f.xg_away });
-      add(f.away, { gw: f.gw, opp: f.home, home: false, xgf: f.xg_away, xga: f.xg_home });
+      // clean sheet: the model's own full-match probability (forecast schema 5); exp(-xGA) only for older files
+      add(f.home, { gw: f.gw, opp: f.away, home: true, xgf: f.xg_home, xga: f.xg_away, cs: f.cs_home ?? Math.exp(-f.xg_away) });
+      add(f.away, { gw: f.gw, opp: f.home, home: false, xgf: f.xg_away, xga: f.xg_home, cs: f.cs_away ?? Math.exp(-f.xg_home) });
     }
-    const metric = (x: TeamFx) => (mode === "attack" ? x.xgf : mode === "defence" ? Math.exp(-x.xga) : x.xgf - x.xga);
+    const metric = (x: TeamFx) => (mode === "attack" ? x.xgf : mode === "defence" ? x.cs : x.xgf - x.xga);
     return [...d.teams.values()].map((t) => {
       const fx = byTeam.get(t.id) ?? [];
       return { t, fx, total: fx.reduce((s, x) => s + metric(x), 0), metric };
@@ -40,7 +41,7 @@ export default function Fixtures() {
             <h2>Fixture ticker</h2>
             <p className="sub">
               Team strength from the model's attack/defence ratings, frozen at the deadline. {mode === "attack" && "Expected goals scored."}
-              {mode === "defence" && "Clean-sheet chance, exp(−expected goals conceded)."}
+              {mode === "defence" && "Chance of conceding nothing in the full match, from the same model as the players' clean sheets."}
               {mode === "overall" && "Expected goal difference."} Teams sorted by the range total.
             </p>
           </div>
@@ -77,7 +78,7 @@ export default function Fixtures() {
                             const opp = d.teams.get(x.opp)?.short ?? "?";
                             return (
                               <span key={j} className="cell" style={{ ...colour(metric(x)), cursor: "default" }}
-                                title={`${opp} ${x.home ? "(H)" : "(A)"}: xG ${x.xgf.toFixed(2)} – ${x.xga.toFixed(2)}, clean sheet ${(100 * Math.exp(-x.xga)).toFixed(0)}%`}>
+                                title={`${opp} ${x.home ? "(H)" : "(A)"}: xG ${x.xgf.toFixed(2)} – ${x.xga.toFixed(2)}, clean sheet ${(100 * x.cs).toFixed(0)}%`}>
                                 <b>{x.home ? opp : opp.toLowerCase()}</b>
                                 <span className="o num">{show(metric(x))}</span>
                               </span>
@@ -93,7 +94,8 @@ export default function Fixtures() {
           </tbody>
         </table>
       </div>
-      <p className="faint">Upper case = home, lower case = away. Clean-sheet chance assumes Poisson goals.</p>
+      <p className="faint">Upper case = home, lower case = away. A player's clean-sheet chance on Player Props also needs 60+ minutes
+        and counts only goals conceded while he is on the pitch, so it differs from the team's full-match figure.</p>
     </div>
   );
 }

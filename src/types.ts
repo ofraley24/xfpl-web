@@ -82,7 +82,12 @@ export interface Fixture {
   kickoff: string;
   xg_home: number;
   xg_away: number;
+  /** The model's chance that the side concedes nothing in the full match (schema 5; same model as the players' clean sheets). */
+  cs_home?: number | null;
+  cs_away?: number | null;
 }
+
+export interface Standin { matches: number; fpl_fixtures: number[]; rounds: number[]; note: string }
 
 export interface Forecast {
   schema_version: number;
@@ -97,6 +102,8 @@ export interface Forecast {
   model: { tag: string; season: string; code_commit: string; train_hash: string; created_utc: string };
   intervals: string;
   gates: { name: string; pass: boolean; detail: string }[];
+  /** Matches whose Understat inputs came from FPL-Core-Insights while Understat was offline (null otherwise). */
+  understat_standin?: Standin | null;
   teams: Team[];
   fixtures: Fixture[];
   players: Player[];

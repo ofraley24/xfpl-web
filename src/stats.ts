@@ -1,6 +1,6 @@
 // Stats sheet (public/data/stats.json, written by xFPL/analysis/27_export_stats.py) and stat definitions.
 import { useEffect, useState } from "react";
-import type { Pos } from "./types";
+import type { Pos, Standin } from "./types";
 
 export type Window = "season" | "last4";
 export type Totals = Record<string, number | null>;
@@ -23,6 +23,7 @@ export interface StatTeam {
 export interface StatsDoc {
   season: string; through_gw: number; windows: Record<Window, number[]>; generated_utc: string;
   notes: Record<string, string>; players: StatPlayer[]; teams: StatTeam[];
+  understat_standin?: Standin | null;
 }
 
 let cache: Promise<StatsDoc> | null = null;   // one fetch per page load, shared by every view and player card

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
 import type { XpMode } from "./types";
 import type { Forecast } from "./types";
+import { gwList } from "./ui";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
 import Strategies from "./views/Strategies";
@@ -163,6 +164,12 @@ function Loaded({ d: d0 }: { d: Derived }) {
                 : <>xP = expected FPL points <b>weighted by the chance he starts or comes on</b>; FPL's injury flags are applied as a rule of thumb.</>}{" "}
               <a href="#/paper" onClick={() => go("paper")}>How it's built</a>
             </div>
+            {d.fc.understat_standin && (
+              <div className="faint" style={{ fontSize: 11.5, lineHeight: 1.4 }} title={d.fc.understat_standin.note}>
+                Understat is offline: shot and xG inputs for {gwList(d.fc.understat_standin.rounds)} come from Opta
+                data (FPL-Core-Insights), rescaled to Understat's level.
+              </div>
+            )}
             <div className="seg" title="Theme">
               {(["auto", "light", "dark"] as const).map((t) => (
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>

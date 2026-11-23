@@ -6,7 +6,7 @@ import {
   type StatPlayer, type StatsDoc, type StatTeam, type Window,
 } from "../stats";
 import type { Pos } from "../types";
-import { placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
+import { gwList, placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
 
 type Sub = "players" | "teams" | "explorer";
 
@@ -26,6 +26,12 @@ export default function Stats() {
             <h2>Stats sheet</h2>
             <p className="sub">What has actually happened this season, through GW{doc.through_gw}: FPL's numbers, Understat's shot data and the
               model's team ratings. Click a player for a shot map and percentiles.</p>
+            {doc.understat_standin && (
+              <p className="sub faint" style={{ fontSize: 12 }}>
+                Understat is offline, so {gwList(doc.understat_standin.rounds)} use Opta shot data (FPL-Core-Insights) rescaled to
+                Understat's xG level. xGChain and xGBuildup cover Understat's matches only, and deep completions are pro-rated.
+              </p>
+            )}
           </div>
           <div className="row">
             <div className="seg">{(["players", "teams", "explorer"] as const).map((k) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{k}</button>)}</div>

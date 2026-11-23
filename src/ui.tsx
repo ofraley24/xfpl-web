@@ -4,6 +4,19 @@ import { fmt, useApp } from "./data";
 import type { Player, Pos } from "./types";
 
 /** Table shading: one green, from clear (t = 0) to full strength (t = 1), with the ink switched where the fill is strong. */
+/** "GW9–10", "GW9, GW11" or "GW9–10, GW12": consecutive gameweeks collapsed into ranges. */
+export function gwList(rounds: number[]): string {
+  const r = [...new Set(rounds)].sort((a, b) => a - b);
+  const out: string[] = [];
+  for (let i = 0; i < r.length; ) {
+    let j = i;
+    while (j + 1 < r.length && r[j + 1] === r[j] + 1) j++;
+    out.push(j > i ? `GW${r[i]}–${r[j]}` : `GW${r[i]}`);
+    i = j + 1;
+  }
+  return out.join(", ");
+}
+
 export function tint(t: number): React.CSSProperties {
   const c = Math.max(0, Math.min(1, t));
   return { background: `color-mix(in srgb, var(--heat) ${Math.round(c * 100)}%, transparent)`, color: c > 0.6 ? "var(--heat-ink)" : undefined };
