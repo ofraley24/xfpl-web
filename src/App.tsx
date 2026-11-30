@@ -5,12 +5,10 @@ import type { Forecast } from "./types";
 import { gwList } from "./ui";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
-import Strategies from "./views/Strategies";
 import Events from "./views/Events";
 import Fixtures from "./views/Fixtures";
 import Squad from "./views/Squad";
 import Optimiser from "./views/Optimiser";
-import Scatter from "./views/Scatter";
 import Compare from "./views/Compare";
 import Stats from "./views/Stats";
 import Paper from "./views/Paper";
@@ -19,14 +17,14 @@ import PlayerDrawer from "./views/PlayerDrawer";
 
 const NAV: { group: string | null; items: [string, string][] }[] = [
   { group: null, items: [["overview", "Overview"]] },
-  { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["risk", "Transfer Strategies"], ["fixtures", "Fixtures"]] },
-  { group: "My team", items: [["squad", "My squad"], ["optimiser", "Squad Optimiser"]] },
-  { group: "Explore", items: [["stats", "Stats"], ["scatter", "Haul map"], ["compare", "Compare"]] },
+  { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
+  { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
+  { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
 ];
 const ROUTES = new Set(NAV.flatMap((g) => g.items.map(([k]) => k)));
 // old bookmarks: pages that were merged into another
-const ALIASES: Record<string, string> = { elite: "risk" };
+const ALIASES: Record<string, string> = { elite: "squad", risk: "squad", scatter: "stats" };
 export type Route = string;
 
 export function go(route: Route) {
@@ -180,13 +178,11 @@ function Loaded({ d: d0 }: { d: Derived }) {
         <main className={narrow ? "narrow" : ""}>
           {route === "overview" && <Overview />}
           {route === "planner" && <Planner />}
-          {route === "risk" && <Strategies />}
           {route === "events" && <Events />}
           {route === "fixtures" && <Fixtures />}
           {route === "squad" && <Squad />}
           {route === "optimiser" && <Optimiser />}
           {route === "stats" && <Stats />}
-          {route === "scatter" && <Scatter />}
           {route === "compare" && <Compare />}
           {route === "paper" && <Paper />}
           {route === "record" && <TrackRecord />}

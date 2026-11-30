@@ -173,6 +173,8 @@ table.plain tr.ours td { font-weight: 650; }
 .shirt .op { font-size: 10px; opacity: .85; }
 .shirt .cap { position: absolute; top: -6px; right: -6px; background: #f4d27a; color: #3a2a00; border-radius: 999px; width: 20px; height: 20px; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 .shirt.out { opacity: .5; }
+.shirt.fresh { box-shadow: 0 0 0 2px #f4d27a inset; }
+.shirt .in { position: absolute; top: -6px; left: -6px; background: #f4d27a; color: #3a2a00; border-radius: 999px; padding: 0 5px; height: 18px; font-size: 10px; font-weight: 800; display: grid; place-items: center; }
 .benchline { background: rgba(0, 0, 0, .2); border-radius: 9px; padding: 6px; }
 
 /* ---- charts & figures */

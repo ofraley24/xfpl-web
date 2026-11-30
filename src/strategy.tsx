@@ -1,4 +1,4 @@
-// Picks scored against a field of managers: shared by Transfer Strategies and the Overview, so both agree on who is a punt.
+// Picks scored against a field of managers: used by the Overview (the My squad planner uses the same field choice), so both agree on who is a punt.
 import { fixtureKey, POSITIONS } from "./data";
 import { atLeast, mean, quantile, sumAll } from "./prob";
 import type { Player, Pmf } from "./types";

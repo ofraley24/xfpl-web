@@ -12,8 +12,9 @@ export interface GwLineup {
 }
 
 /** Best XI for one gameweek (FPL formation rules) and captain, by expected points given a start. */
-export function bestLineup(squad: Player[], gw: number, excluded: Set<string>, benchedOut = new Set<number>()): GwLineup {
-  const val = (p: Player) => (benchedOut.has(p.id) ? 0 : gwXp(p, gw, excluded));
+export function bestLineup(squad: Player[], gw: number, excluded: Set<string>, benchedOut = new Set<number>(),
+                           xpOf?: (p: Player) => number): GwLineup {
+  const val = (p: Player) => (benchedOut.has(p.id) ? 0 : xpOf ? xpOf(p) : gwXp(p, gw, excluded));
   const byPos = Object.fromEntries(
     POSITIONS.map((pos) => [pos, squad.filter((p) => p.pos === pos).sort((a, b) => val(b) - val(a))]),
   ) as Record<Pos, Player[]>;
@@ -54,6 +55,7 @@ export interface OptimiseOptions {
   benchWeight: number; // value of a bench player's xP relative to a starter's (bench cover)
   riskWeight?: number; // points of objective per point² of excess variance: < 0 prefers steady players, > 0 boom-or-bust
   maxPool?: number;
+  captain?: boolean;   // add an armband: one XI player's value counts twice (exact for a single gameweek, e.g. a Free Hit)
 }
 
 /**
@@ -108,7 +110,14 @@ export function optimise(o: OptimiseOptions): { squad: Player[]; xi: Player[]; v
     variables[`b_${p.id}`] = { value: v * o.benchWeight, budget: p.price, [`n_${p.pos}`]: 1, [club]: 1, [one]: 1 };
     ints[`s_${p.id}`] = 1;
     ints[`b_${p.id}`] = 1;
+    if (o.captain) {   // c <= s, one captain
+      constraints[`cap_${p.id}`] = { max: 0 };
+      variables[`s_${p.id}`][`cap_${p.id}`] = -1;
+      variables[`c_${p.id}`] = { value: v, [`cap_${p.id}`]: 1, ncap: 1 };
+      ints[`c_${p.id}`] = 1;
+    }
   }
+  if (o.captain) constraints.ncap = { equal: 1 };
   const res = solver.Solve({ optimize: "value", opType: "max", constraints, variables, ints });
   if (!res.feasible) return null;
   const pick = (prefix: string) => cand.filter((p) => Number(res[`${prefix}_${p.id}`] ?? 0) > 0.5);

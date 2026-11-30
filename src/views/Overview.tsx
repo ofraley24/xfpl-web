@@ -14,7 +14,7 @@ export default function Overview() {
   const { d, excluded, mode, squad } = useApp();
   const { v: el } = useJson<Elite>("./data/elite_ownership.json");
   const gw = d.fc.deadline_gw;
-  // the same stored choices as Transfer Strategies, so the situation set here carries over
+  // the same stored field choice as the My squad planner, so the situation set here carries over
   const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
   const [aim, setAim] = useStored<Aim>("ts:mode", "all");
   const field: Field = el ? fieldRaw : "all";
@@ -101,7 +101,7 @@ export default function Overview() {
               ))}</tbody>
             </table></div>
           ) : <p className="muted">No players fit this aim this gameweek.</p>}
-          <button className="btn small" style={{ marginTop: 8 }} onClick={() => go("risk")}>Full transfer strategies →</button>
+          <button className="btn small" style={{ marginTop: 8 }} onClick={() => go("squad")}>Plan transfers in My squad →</button>
         </div>
       </section>
 
@@ -169,7 +169,7 @@ function SameXp({ starters, gw }: { starters: Player[]; gw: number }) {
         points, so you can see whether a player is a steady earner or a boom-or-bust bet, and choose the one that suits your rank.</p>
       <div className="row" style={{ alignItems: "stretch", gap: 16 }}>{card(hi, "more upside")}{card(lo, "steadier")}</div>
       <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn primary" onClick={() => go("risk")}>Explore transfer strategies →</button>
+        <button className="btn primary" onClick={() => go("squad")}>Plan my transfers →</button>
         <span className="faint" style={{ fontSize: 12.5 }}>Protect a lead with players whose bad weeks are still decent, or chase a rival with upside, and see what it costs in xP.</span>
       </div>
     </section>

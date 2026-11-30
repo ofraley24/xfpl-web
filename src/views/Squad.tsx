@@ -1,11 +1,15 @@
-import { useMemo, useState } from "react";
-import { atLeast, gwPmf, mean, quantile, scale, sumAll } from "../prob";
-import { Tooltip } from "../Tooltip";
+import { useEffect, useMemo, useState } from "react";
+import { atLeast, gwPmf, quantile } from "../prob";
 import { FPL_PICK_TEAM_URL, FPL_TRANSFERS_URL, importTeam, type ImportedTeam } from "../fplTeam";
-import { BUDGET, fmt, gwXp, POSITIONS, rangeXp, SQUAD_SHAPE, useApp, useStored } from "../data";
+import { BUDGET, fmt, gwXp, pct, POSITIONS, rangeXp, SQUAD_SHAPE, useApp, useStored } from "../data";
+import { useJson } from "../evidence";
+import { Pitch } from "../pitch";
+import { planTransfers, type Plan, type PlanAim } from "../planner";
 import { bestLineup, squadProblems, type GwLineup } from "../squad";
+import { FIELD_BUTTON, FIELD_LABEL, type Field } from "../strategy";
 import type { Player } from "../types";
-import { PlayerName, PlayerSearch, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
+import { PlayerName, PlayerSearch, PmfBars, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
+import type { Elite } from "./EliteTable";
 
 export default function Squad() {
   const { d, from, to, excluded, squad: ids, setSquad, bank, setBank } = useApp();
@@ -33,7 +37,8 @@ export default function Squad() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>My squad</h2>
-            <p className="sub">Import your FPL team, build one, or load one from the Squad Optimiser. Each gameweek the best XI and captain are picked automatically.</p>
+            <p className="sub">Import your FPL team or build one, then plan the week: the best transfers over your horizon (and whether a hit
+              pays), who to captain, and when to play your chips. Each gameweek the best XI and captain are picked automatically.</p>
           </div>
           <RangePicker />
         </div>
@@ -98,105 +103,10 @@ export default function Squad() {
         </div>
       </div>
 
-      {squad.length >= 11 && <TeamDistribution lineup={lineups[gws.indexOf(shownGw)]} />}
       {imported && full && <PlanCard imported={imported} squad={squad} lineups={lineups} />}
+      {full && problems.length === 0 && <TransferPlanner squad={squad} />}
+      {full && <CaptainPanel lineup={lineups[0]} />}
       {full && <ChipPlanner lineups={lineups} />}
-      {full && <TransferFinder squad={squad} />}
-    </div>
-  );
-}
-
-function Pitch({ lineup }: { lineup: GwLineup }) {
-  const { d, excluded } = useApp();
-  const shirt = (p: Player, out = false) => {
-    const fx = p.fixtures.filter((f) => f.gw === lineup.gw);
-    const xp = fx.filter((f) => !excluded.has(`${p.id}:${f.fixture}`)).reduce((s, f) => s + f.xp, 0);
-    const opp = fx.map((f) => (f.home ? d.teams.get(f.opp)?.short : d.teams.get(f.opp)?.short.toLowerCase())).join(", ") || "blank";
-    return <Shirt key={p.id} p={p} xp={xp} opp={opp} cap={lineup.captain?.id === p.id} out={out} />;
-  };
-  return (
-    <div className="pitch">
-      {(["GKP", "DEF", "MID", "FWD"] as const).map((pos) => (
-        <div key={pos} className="line">{lineup.xi.filter((p) => p.pos === pos).map((p) => shirt(p))}</div>
-      ))}
-      <div className="line benchline">{lineup.bench.map((p) => shirt(p, true))}</div>
-      <div style={{ textAlign: "center", fontWeight: 800 }}>GW{lineup.gw} expected: {fmt(lineup.points)} pts</div>
-    </div>
-  );
-}
-
-function Shirt({ p, xp, opp, cap, out }: { p: Player; xp: number; opp: string; cap: boolean; out: boolean }) {
-  const { openPlayer } = useApp();
-  return (
-    <div className={`shirt ${out ? "out" : ""}`} onClick={() => openPlayer(p.id)} title={p.news || p.full_name}>
-      {cap && <span className="cap">C</span>}
-      <div className="nm">{p.name}</div>
-      <div className="xp num">{fmt(cap ? 2 * xp : xp)}</div>
-      <div className="op">{opp}{p.status !== "a" ? " ⚠" : ""}</div>
-    </div>
-  );
-}
-
-function TransferFinder({ squad }: { squad: Player[] }) {
-  const { d, excluded, bank, setSquad } = useApp();
-  const first = d.gws[0], last = d.gws[d.gws.length - 1];
-  const windows = [1, 3, 5, 8].filter((_, i, a) => i === 0 || first + a[i - 1] - 1 < last);
-  const [win, setWin] = useStored<number>("tf:window", 5);
-  const from = first, to = Math.min(last, first + win - 1);
-  const ids = new Set(squad.map((p) => p.id));
-  const val = useMemo(() => new Map(d.players.map((p) => [p.id, rangeXp(p, from, to, excluded)])), [d, from, to, excluded]);
-  const moves = useMemo(() => {
-    const cost = squad.reduce((s, p) => s + p.price, 0);
-    const clubs = new Map<number, number>();
-    squad.forEach((p) => clubs.set(p.team, (clubs.get(p.team) ?? 0) + 1));
-    const out: { sell: Player; buy: Player; gain: number; team: number }[] = [];
-    for (const sell of squad) {
-      const budget = BUDGET + bank - cost + sell.price;
-      for (const buy of d.players) {
-        if (buy.pos !== sell.pos || ids.has(buy.id) || buy.price > budget + 1e-9) continue;
-        if (buy.team !== sell.team && (clubs.get(buy.team) ?? 0) >= 3) continue;
-        if (!buy.fixtures.some((f) => f.xi)) continue; // probable starters only
-        out.push({ sell, buy, gain: val.get(buy.id)! - val.get(sell.id)!, team: 0 });
-      }
-    }
-    // effect on the squad: best XI + captain each gameweek, with and without the swap (bench upgrades count little)
-    const gws = d.gws.filter((g) => g >= from && g <= to);
-    const base = gws.reduce((s, g) => s + bestLineup(squad, g, excluded).points, 0);
-    const top = out.sort((a, b) => b.gain - a.gain).slice(0, 150);
-    for (const m of top) {
-      const sq = squad.map((p) => (p.id === m.sell.id ? m.buy : p));
-      m.team = gws.reduce((s, g) => s + bestLineup(sq, g, excluded).points, 0) - base;
-    }
-    return top.sort((a, b) => b.team - a.team).slice(0, 12);
-  }, [squad, d, bank, val, from, to, excluded]); // eslint-disable-line
-  return (
-    <div className="panel">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <h3 style={{ margin: 0 }}>Best single transfers for {from === to ? `GW${from}` : `GW${from}–${to}`}</h3>
-        <div className="seg" title="How many gameweeks ahead to value each swap over">
-          {windows.map((w) => <button key={w} className={win === w ? "on" : ""} onClick={() => setWin(w)}>{w === 1 ? "next GW" : `${w} GWs`}</button>)}
-        </div>
-      </div>
-      <p className="sub">Legal swaps (same position, within budget, max 3 per club) among probable starters, ranked by what they add to
-        your squad over the chosen window: best XI + captain each gameweek, with and without the swap. A short window favours this week's
-        fixture; a long one favours the run. A −4 hit pays off only if the squad gain is above 4.</p>
-      <div className="tablewrap">
-        <table className="t">
-          <thead><tr><th>Out</th><th>In</th><th className="r">£ diff</th><th className="r">player xP gain</th><th className="r">squad gain</th><th></th></tr></thead>
-          <tbody>
-            {moves.map(({ sell, buy, gain, team }) => (
-              <tr key={`${sell.id}-${buy.id}`}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={sell.pos} /><PlayerName p={sell} /> <TeamShort id={sell.team} /></div></td>
-                <td><div className="row" style={{ gap: 6 }}><PlayerName p={buy} /><StatusChip p={buy} /> <TeamShort id={buy.team} /></div></td>
-                <td className="r num muted">{signed(buy.price - sell.price)}</td>
-                <td className="r num muted">{signed(gain)}</td>
-                <td className="r num"><b style={{ color: team > 4 ? "var(--accent)" : team < 0 ? "var(--pink)" : undefined }}>{signed(team)}</b></td>
-                <td><button className="btn small" onClick={() => setSquad(squad.map((p) => (p.id === sell.id ? buy.id : p.id)))}>make it</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
     </div>
   );
 }
@@ -352,64 +262,188 @@ function PlanCard({ imported, squad, lineups }: { imported: ImportedTeam; squad:
   );
 }
 
-/** The whole range of points the best XI + captain could score in one gameweek: every starter's distribution added up. */
-function TeamDistribution({ lineup }: { lineup: GwLineup }) {
-  const { excluded, mode } = useApp();
-  const [target, setTarget] = useStored<number>("squad:target", 60);
-  const [hover, setHover] = useState<{ i: number; cx: number; cy: number } | null>(null);
-  const total = useMemo(() => sumAll(lineup.xi.map((p) => {
-    const pm = gwPmf(p, lineup.gw, excluded) ?? { lo: 0, p: [1] };
-    return lineup.captain?.id === p.id ? scale(pm, 2) : pm;
-  })), [lineup, excluded]);
-  const lo = quantile(total, 0.001), hi = quantile(total, 0.999);
-  const vals = Array.from({ length: hi - lo + 1 }, (_, i) => total.p[lo + i - total.lo] ?? 0);
-  const top = Math.max(...vals, 1e-9);
-  const W = 640, H = 150, w = W / vals.length;
-  const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");
+/** The field's effective ownership for the chosen field: top 10k / 100k from the elite file, else overall ownership. */
+function useFieldEo() {
+  const { d } = useApp();
+  const { v: el } = useJson<Elite>("./data/elite_ownership.json");
+  const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
+  const field: Field = el ? fieldRaw : "all";
+  const { eo, cap } = useMemo(() => {
+    const eo = new Map<number, number>(), cap = new Map<number, number>();
+    if (el && field !== "all") for (const e of el.players) { eo.set(e.id, e[`${field}_eo`]); cap.set(e.id, e[`${field}_captain`]); }
+    else for (const p of d.players) eo.set(p.id, p.own / 100);
+    return { eo, cap };
+  }, [d, el, field]);
+  return { el, field, setField, eo, cap: field === "all" ? null : cap };
+}
+
+const AIM_LABEL: Record<PlanAim, string> = { xp: "Most points", protect: "Protect a lead", chase: "Chase a gap" };
+
+/** The best 0..N transfers over a window, weekly best XI + captain, hits netted off; the aim folds in the field. */
+function TransferPlanner({ squad }: { squad: Player[] }) {
+  const { d, excluded, bank, setSquad } = useApp();
+  const first = d.gws[0], last = d.gws[d.gws.length - 1];
+  const windows = [1, 3, 5, 8].filter((w) => first + w - 1 <= last || w === 1);
+  const [win, setWin] = useStored<number>("tf:window", 5);
+  const [maxT, setMaxT] = useStored<number>("tp:max", 2);
+  const [free, setFree] = useStored<number>("fpl:free", 1);
+  const [aim, setAim] = useStored<PlanAim>("tp:aim", "xp");
+  const [target, setTarget] = useStored<number>("tp:target", 20);
+  const { el, field, setField, eo } = useFieldEo();
+  const gws = d.gws.filter((g) => g >= first && g <= Math.min(last, first + win - 1));
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pick, setPick] = useState<number | null>(null);
+  const squadKey = squad.map((p) => p.id).join(",");
+
+  useEffect(() => {
+    setBusy(true);
+    const t = setTimeout(() => {
+      const res = planTransfers({ squad, players: d.players, gws, excluded, budget: BUDGET + bank, maxTransfers: maxT,
+        freeTransfers: free, aim, target, eo });
+      setPlans(res);
+      setPick(null);
+      setBusy(false);
+    }, 30);
+    return () => clearTimeout(t);
+  }, [squadKey, d, win, maxT, free, aim, target, eo, bank, excluded]); // eslint-disable-line
+
+  const bestK = plans ? plans.reduce((b, p, k) => (p.score > plans[b].score + 1e-9 ? k : b), 0) : 0;
+  const shown = plans ? plans[pick ?? bestK] : null;
+  const fieldName = FIELD_LABEL[field];
+  const span = gws.length === 1 ? `GW${gws[0]}` : `GW${gws[0]}–${gws[gws.length - 1]}`;
+  const winXp = (p: Player) => gws.reduce((s, g) => s + gwXp(p, g, excluded), 0);
+  const nextPmf = (p: Player) => gwPmf(p, gws[0], excluded);
+
   return (
     <div className="panel">
-      <h3>GW{lineup.gw}: every score your team could make</h3>
-      <p className="sub">Your best XI and captain, each player's full points distribution added together. Hover a bar for its chance.</p>
-      <div className="kpis" style={{ marginBottom: 10 }}>
-        <div className="kpi"><div className="v num">{fmt(mean(total))}</div><div className="l">expected</div></div>
-        <div className="kpi"><div className="v num">{quantile(total, 0.2)}</div><div className="l">bad week (20th pct)</div></div>
-        <div className="kpi"><div className="v num">{quantile(total, 0.9)}</div><div className="l">good week (90th pct)</div></div>
-        <div className="kpi"><div className="v num" style={{ color: "var(--accent)" }}>{pc(atLeast(total, target))}</div><div className="l">chance of {target}+</div></div>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>Transfer planner, {span}</h3>
+        {busy && <span className="metric-note">planning…</span>}
       </div>
-      <div style={{ position: "relative" }}>
-        <svg viewBox={`0 0 ${W} ${H + 16}`} style={{ width: "100%", height: "auto" }} role="img" aria-label="team points distribution" onMouseLeave={() => setHover(null)}>
-          {vals.map((v, i) => {
-            const x = lo + i, h = (v / top) * H, hit = x >= target;
-            return (
-              <g key={i} onMouseMove={(e) => setHover({ i, cx: e.clientX, cy: e.clientY })}>
-                <rect x={i * w} y={0} width={w} height={H} fill="transparent" />
-                <rect x={i * w + 0.3} y={H - h} width={Math.max(1, w - 0.6)} height={h} rx={1}
-                  fill={hit ? "var(--series-4)" : "var(--series-1)"} opacity={hover && hover.i !== i ? 0.5 : 1} />
-              </g>
-            );
-          })}
-          {Array.from({ length: 7 }, (_, k) => Math.round(lo + ((k + 1) * (hi - lo)) / 8)).map((x) => (
-            <text key={x} x={(x - lo) * w + w / 2} y={H + 13} textAnchor="middle">{x}</text>
-          ))}
-        </svg>
-        {hover && (
-          <Tooltip x={hover.cx} y={hover.cy}>
-            <b>{lo + hover.i} pts</b>: {pc(vals[hover.i])}<br />
-            <span className="muted">{lo + hover.i} or more: {pc(atLeast(total, lo + hover.i))}</span>
-          </Tooltip>
+      <p className="sub" style={{ fontSize: 13 }}>The best set of up to {maxT} transfer{maxT === 1 ? "" : "s"} for the window, valued by your best XI and captain
+        each week, after −4 for every transfer beyond your free ones. Expected points against the {fieldName} don't depend on who
+        they own, but how far you can fall behind or pull ahead does: <b>Protect a lead</b> picks the plan likeliest to keep you within
+        your lead of the field, <b>Chase a gap</b> the one likeliest to gain that many points on it.</p>
+      <div className="row" style={{ gap: 14 }}>
+        <div className="row" style={{ gap: 6 }}><span className="muted">window</span>
+          <div className="seg">{windows.map((w) => <button key={w} className={win === w ? "on" : ""} onClick={() => setWin(w)}>{w === 1 ? "next GW" : `${w} GWs`}</button>)}</div></div>
+        <div className="row" style={{ gap: 6 }}><span className="muted">up to</span>
+          <div className="seg">{[1, 2, 3, 4, 5].map((n) => <button key={n} className={maxT === n ? "on" : ""} onClick={() => setMaxT(n)}>{n}</button>)}</div>
+          <span className="muted">transfers</span></div>
+        <div className="row" style={{ gap: 6 }}><span className="muted">free transfers</span>
+          <div className="seg">{[0, 1, 2, 3, 4, 5].map((n) => <button key={n} className={free === n ? "on" : ""} onClick={() => setFree(n)}>{n}</button>)}</div></div>
+      </div>
+      <div className="row" style={{ gap: 14, marginTop: 8 }}>
+        <div className="seg">{(["xp", "protect", "chase"] as const).map((k) => <button key={k} className={aim === k ? "on" : ""} onClick={() => setAim(k)}>{AIM_LABEL[k]}</button>)}</div>
+        {aim !== "xp" && (
+          <label className="row" style={{ gap: 6 }}><span className="muted">{aim === "protect" ? "lead over the field" : "gap to the field"}</span>
+            <input type="number" min={0} max={200} step={5} value={target} onChange={(e) => setTarget(Math.max(0, Number(e.target.value)))} style={{ width: 70 }} />
+            <span className="muted">pts over the window</span></label>
         )}
+        <div className="seg" title="The managers you are competing with">
+          {(["top10k", "top100k", "all"] as const).map((k) => <button key={k} className={field === k ? "on" : ""} disabled={k !== "all" && !el} onClick={() => setField(k)}>{FIELD_BUTTON[k]}</button>)}
+        </div>
       </div>
-      <div className="row" style={{ marginTop: 6 }}>
-        <span className="muted">Target</span>
-        <input type="range" min={20} max={120} value={target} onChange={(e) => setTarget(Number(e.target.value))} />
-        <b className="num">{target}</b>
-      </div>
-      <p className="faint" style={{ fontSize: 12, margin: "6px 0 0" }}>
-        {mode === "start" ? "Assumes all eleven start. " : "Includes each player's chance of not playing, with no automatic substitutions. "}
-        Team-mates' scores are added as if independent (in reality they move together, e.g. a clean sheet), so the true spread is
-        somewhat wider; this team total has not been backtested.
+
+      {plans && (
+        <div className="tablewrap" style={{ marginTop: 12 }}>
+          <table className="t">
+            <thead><tr>
+              <th>Transfers</th><th className="r">Hit</th><th className="r">xP {span}</th><th className="r">vs no transfers</th>
+              <th className="r" title={`Your expected points after hits minus the ${fieldName}'s EO-weighted expected points`}>vs field</th>
+              <th className="r" title="Standard deviation of your points minus the field's over the window (players independent)">± spread</th>
+              {aim !== "xp" && <th className="r">{aim === "protect" ? `P(stay within ${target})` : `P(gain ${target}+)`}</th>}
+              <th>Moves</th>
+            </tr></thead>
+            <tbody>
+              {plans.map((p, k) => (
+                <tr key={k} onClick={() => setPick(k)} style={{ cursor: "pointer", background: shown === p ? "var(--accent-soft)" : undefined }}>
+                  <td><b>{k}</b>{k === bestK && <span className="chip" style={{ marginLeft: 6, background: "var(--accent)", color: "#fff" }}>best</span>}</td>
+                  <td className="r num">{p.hits ? `−${p.hits}` : "–"}</td>
+                  <td className="r num">{fmt(p.xp)}</td>
+                  <td className="r num"><b style={{ color: p.xp - p.hits - plans[0].xp > 0.05 ? "var(--accent)" : undefined }}>{signed(p.xp - p.hits - plans[0].xp)}</b></td>
+                  <td className="r num">{signed(p.margin)}</td>
+                  <td className="r num">±{fmt(p.sd)}</td>
+                  {aim !== "xp" && <td className="r num"><b>{pct(p.prob ?? 0)}</b></td>}
+                  <td className="muted" style={{ fontSize: 12.5 }}>{p.moves.map((m) => `${m.out.name} → ${m.in.name}`).join(", ") || "roll"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {shown && shown.moves.length > 0 && (
+        <div className="grid" style={{ marginTop: 14, gap: 12 }}>
+          <div>
+            <table className="plain">
+              <thead><tr><th>Out</th><th>In</th><th className="r">xP {span}</th><th className="r">EO</th><th>GW{gws[0]} distribution (in)</th></tr></thead>
+              <tbody>{shown.moves.map((m) => {
+                const pm = nextPmf(m.in);
+                return (
+                  <tr key={m.in.id}>
+                    <td><PosChip pos={m.out.pos} /> {m.out.name} <span className="faint">{fmt(winXp(m.out))}</span></td>
+                    <td><PlayerName p={m.in} /> <StatusChip p={m.in} /> <span className="faint"><TeamShort id={m.in.team} /> £{fmt(m.in.price)}m</span></td>
+                    <td className="r num"><b>{signed(winXp(m.in) - winXp(m.out))}</b></td>
+                    <td className="r num">{fmt(100 * (eo.get(m.in.id) ?? 0), 0)}%</td>
+                    <td style={{ paddingTop: 2, paddingBottom: 0 }}>{pm ? <PmfBars pmf={pm} width={130} height={20} maxPts={20} /> : "–"}</td>
+                  </tr>
+                );
+              })}</tbody>
+            </table>
+            <div className="row" style={{ marginTop: 10 }}>
+              <button className="btn primary" onClick={() => setSquad(shown.squad.map((p) => p.id))}>Apply to My squad</button>
+              <span className="faint" style={{ fontSize: 12 }}>Then make the same moves on FPL.</span>
+            </div>
+          </div>
+          <div style={{ maxWidth: 620 }}><Pitch lineup={shown.lineups[0]} fresh={new Set(shown.moves.map((m) => m.in.id))} /></div>
+        </div>
+      )}
+      <p className="faint" style={{ fontSize: 12, margin: "10px 0 0" }}>
+        Searched among fit probable starters (best few per position by xP, by xP × (1 − EO) and by xP × EO), keeping the 10 best
+        squads at each number of transfers; sale prices are taken as current prices. "vs field" and the probabilities use each
+        player's points distribution and the field's EO{field === "all" ? " (overall ownership: no captaincy data)" : ` from gameweek ${el?.gw}`},
+        held fixed across the window, with players treated as independent and a normal approximation; they have not been backtested.
       </p>
     </div>
   );
 }
 
+/** Next gameweek's captain: expected and upside, against how the field captains. */
+function CaptainPanel({ lineup }: { lineup: GwLineup }) {
+  const { excluded } = useApp();
+  const { field, eo, cap } = useFieldEo();
+  if (!lineup) return null;
+  const rows = lineup.xi.map((p) => {
+    const pm = gwPmf(p, lineup.gw, excluded);
+    return { p, xp: gwXp(p, lineup.gw, excluded), pm, p10: pm ? atLeast(pm, 10) : 0, lo: pm ? quantile(pm, 0.1) : 0, hi: pm ? quantile(pm, 0.9) : 0 };
+  }).sort((a, b) => b.xp - a.xp).slice(0, 6);
+  const fieldName = FIELD_LABEL[field];
+  return (
+    <div className="panel">
+      <h3>Captain, GW{lineup.gw}</h3>
+      <p className="sub" style={{ fontSize: 13 }}>Your six likeliest scorers. The armband doubles the whole distribution: highest xP is the safest
+        choice, the chance of a 20+ captain score is the upside. Captaining the field's favourite keeps you level with the {fieldName};
+        a different captain is a bet on the gap between the two.</p>
+      <div className="tablewrap">
+        <table className="t">
+          <thead><tr><th>Player</th><th className="r">Captain xP</th><th className="r">P(20+)</th><th className="r">80% range</th>
+            {cap && <th className="r" title={`Share of the ${fieldName} captaining him`}>Field captaincy</th>}
+            <th className="r" title={`Effective ownership in the ${fieldName}`}>EO</th><th>Distribution</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.p.id}>
+              <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /></div></td>
+              <td className="r num"><b>{fmt(2 * r.xp)}</b></td>
+              <td className="r num">{pct(r.p10)}</td>
+              <td className="r num">{2 * r.lo}–{2 * r.hi}</td>
+              {cap && <td className="r num">{pct(cap.get(r.p.id) ?? 0)}</td>}
+              <td className="r num">{fmt(100 * (eo.get(r.p.id) ?? 0), 0)}%</td>
+              <td style={{ paddingTop: 2, paddingBottom: 0 }}>{r.pm ? <PmfBars pmf={r.pm} width={130} height={20} maxPts={20} /> : "–"}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

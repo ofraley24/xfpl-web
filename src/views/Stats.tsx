@@ -6,13 +6,16 @@ import {
   type StatPlayer, type StatsDoc, type StatTeam, type Window,
 } from "../stats";
 import type { Pos } from "../types";
+import Figures, { TOP_N } from "./Figures";
 import { gwList, placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
 
-type Sub = "players" | "teams" | "explorer";
+type Sub = "figures" | "players" | "teams" | "explorer";
+const SUBS: Sub[] = ["figures", "players", "teams", "explorer"];
 
 export default function Stats() {
   const { doc, err } = useStats();
-  const [sub, setSub] = useStored<Sub>("st:sub", "players");
+  const [stored, setSub] = useStored<Sub>("st:sub", "figures");
+  const sub: Sub = SUBS.includes(stored) ? stored : "figures";
   const [w, setW] = useStored<Window>("st:window", "season");
   const [card, setCard] = useState<number | null>(null);
   if (err) return <div className="panel">No stats sheet found ({err}). Run <code>npm run sync-data</code>.</div>;
@@ -25,7 +28,8 @@ export default function Stats() {
           <div>
             <h2>Stats sheet</h2>
             <p className="sub">What has actually happened this season, through GW{doc.through_gw}: FPL's numbers, Understat's shot data and the
-              model's team ratings. Click a player for a shot map and percentiles.</p>
+              model's team ratings. <b>Figures</b> is a short illustrated report on the {TOP_N} most-owned players; the tables cover
+              everyone. Click a player for a shot map and percentiles.</p>
             {doc.understat_standin && (
               <p className="sub faint" style={{ fontSize: 12 }}>
                 Understat is offline, so {gwList(doc.understat_standin.rounds)} use Opta shot data (FPL-Core-Insights) rescaled to
@@ -34,11 +38,12 @@ export default function Stats() {
             )}
           </div>
           <div className="row">
-            <div className="seg">{(["players", "teams", "explorer"] as const).map((k) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{k}</button>)}</div>
+            <div className="seg">{SUBS.map((k) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{k}</button>)}</div>
             <div className="seg">{(["season", "last4"] as const).map((k) => <button key={k} className={w === k ? "on" : ""} onClick={() => setW(k)}>{wl(k)}</button>)}</div>
           </div>
         </div>
       </div>
+      {sub === "figures" && <Figures doc={doc} w={w} />}
       {sub === "players" && <PlayersTable doc={doc} w={w} open={setCard} />}
       {sub === "teams" && <TeamsTable doc={doc} w={w} />}
       {sub === "explorer" && <Explorer doc={doc} w={w} open={setCard} />}
@@ -199,12 +204,12 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
   const [txk, setTxk] = useStored<string>("ex:tx", "xg");
   const [tyk, setTyk] = useStored<string>("ex:ty", "xga");
   const [per90, setPer90] = useStored<boolean>("ex:per90", false);
-  const [show, setShow] = useStored<Pos[]>("ex:pos", ["DEF", "MID", "FWD"]);
-  const [minMins, setMinMins] = useStored<number>("ex:minmins", 270);
+  const [show, setShow] = useStored<Pos[]>("ex:pos", ["GKP", "DEF", "MID", "FWD"]);
+  const top = useMemo(() => new Set([...doc.players].sort((a, b) => b.own - a.own).slice(0, TOP_N).map((p) => p.id)), [doc]);
   const [hover, setHover] = useState<{ label: string; x: number; y: number; cx: number; cy: number } | null>(null);
 
   const pts = mode === "players"
-    ? doc.players.filter((p) => show.includes(p.pos) && (p.s[w].mins ?? 0) >= minMins)
+    ? doc.players.filter((p) => show.includes(p.pos) && top.has(p.id) && (p.s[w].mins ?? 0) > 0)
       .map((p) => ({ id: p.id, label: p.name, pos: p.pos as Pos | null, x: statValue(p, w, xk, per90), y: statValue(p, w, yk, per90), color: `var(--pos-${p.pos})`, size: 3 + Math.sqrt(p.s[w].mins ?? 0) / 6 }))
     : doc.teams.map((t) => ({ id: -t.id, label: t.short, pos: null as Pos | null, x: teamValue(t, w, txk, true), y: teamValue(t, w, tyk, true), color: "var(--series-1)", size: 7 }));
   const ok = pts.filter((p): p is typeof p & { x: number; y: number } => p.x !== null && p.y !== null);
@@ -216,7 +221,7 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
   const med = (a: number[]) => { const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)] ?? 0; };
   const mx = med(xs), my = med(ys);
   // label the outliers: furthest from the medians (scaled)
-  const far = new Set([...ok].sort((a, b) => Math.hypot((b.x - mx) / (x1 - x0 || 1), (b.y - my) / (y1 - y0 || 1)) - Math.hypot((a.x - mx) / (x1 - x0 || 1), (a.y - my) / (y1 - y0 || 1))).slice(0, mode === "teams" ? 20 : 14).map((p) => p.id));
+  const far = new Set([...ok].sort((a, b) => Math.hypot((b.x - mx) / (x1 - x0 || 1), (b.y - my) / (y1 - y0 || 1)) - Math.hypot((a.x - mx) / (x1 - x0 || 1), (a.y - my) / (y1 - y0 || 1))).slice(0, 25).map((p) => p.id));
   const xl = mode === "players" ? `${STAT.get(xk)!.label}${per90 && STAT.get(xk)!.per90 ? " per 90" : ""}` : `${TEAM_STATS.find((s) => s.key === txk)!.label} per game`;
   const yl = mode === "players" ? `${STAT.get(yk)!.label}${per90 && STAT.get(yk)!.per90 ? " per 90" : ""}` : `${TEAM_STATS.find((s) => s.key === tyk)!.label} per game`;
   const showDiag = mode === "players" ? (["uxg", "npxg", "fxg"].includes(xk) && yk === "g") || (xk === "uxa" && yk === "a") : (txk === "xg" && tyk === "gf") || (txk === "xga" && tyk === "ga") || (txk === "xpts" && tyk === "pts");
@@ -232,7 +237,7 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
               <label className="row" style={{ gap: 4 }}>y <select style={{ width: 200 }} value={yk} onChange={(e) => setYk(e.target.value)}>{PLAYER_STATS.map((s) => <option key={s.key} value={s.key}>{s.label} · {s.desc}</option>)}</select></label>
               <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={per90} onChange={(e) => setPer90(e.target.checked)} /> per 90</label>
               <div className="seg">{POSITIONS.map((p) => <button key={p} className={show.includes(p) ? "on" : ""} onClick={() => setShow(show.includes(p) ? show.filter((x) => x !== p) : [...show, p])}>{p}</button>)}</div>
-              <label className="row" style={{ gap: 6 }}><span className="muted">min {minMins} mins</span><input type="range" min={0} max={900} step={30} value={minMins} onChange={(e) => setMinMins(Number(e.target.value))} /></label>
+              <span className="muted">the {TOP_N} most-owned players</span>
             </>
           ) : (
             <>

@@ -31,7 +31,7 @@ type SortKey = "eo" | "own" | "captain" | "start" | "overall" | "xp" | "gain" | 
 const pc = (x: number, d = 1) => (100 * x).toFixed(d);
 const CHIP: Record<string, string> = { "3xc": "triple captain", bboost: "bench boost", freehit: "free hit", wildcard: "wildcard" };
 
-/** The full elite ownership table (part of Transfer Strategies; the page owns the file and the field toggle). */
+/** The full elite ownership table (no longer shown as a page; its types are used by My squad and the Overview). */
 export function EliteTable({ el, tier }: { el: Elite; tier: Tier }) {
   const { d, excluded, mode } = useApp();
   const [pos, setPos] = useStored<Pos | "ALL">("el:pos", "ALL");

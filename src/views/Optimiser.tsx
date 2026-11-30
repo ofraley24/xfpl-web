@@ -1,41 +1,69 @@
 import { useState } from "react";
-import { BUDGET, fmt, POSITIONS, rangeXp, useApp, useStored, XP_TITLE } from "../data";
-import { optimise } from "../squad";
+import { BUDGET, fmt, useApp, useStored } from "../data";
+import { Pitch } from "../pitch";
+import { bestLineup, optimise } from "../squad";
 import type { Player } from "../types";
-import { PlayerName, PlayerSearch, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
+import { PlayerSearch } from "../ui";
 
-type Risk = "averse" | "neutral" | "seeking";
-// objective weight per point² of excess variance (over the typical for the player's position and xP; see optimise)
-const LAMBDA: Record<Risk, number> = { averse: -0.2, neutral: 0, seeking: 0.2 };
+type Chip = "fh" | "wc";
 
+/** Chip Optimiser: the best squad for a Free Hit (one gameweek) or a Wildcard (a run of gameweeks), shown on the pitch and
+ *  compared with your current squad. */
 export default function Optimiser() {
-  const { d, from, to, excluded, setSquad, squad, bank } = useApp();
+  const { d, excluded, squad: myIds, setSquad, bank } = useApp();
+  const [chip, setChip] = useStored<Chip>("chip:kind", "fh");
+  const [fhGw, setFhGw] = useStored<number>("chip:fhgw", d.gws[0]);
+  const [wcLen, setWcLen] = useStored<number>("chip:wclen", 5);
   const [budget, setBudget] = useStored<number>("opt:budget", BUDGET);
   const [benchW, setBenchW] = useStored<number>("opt:bench", 0.1);
   const [locked, setLocked] = useStored<number[]>("opt:locked", []);
   const [banned, setBanned] = useStored<number[]>("opt:banned", []);
   const [startersOnly, setStartersOnly] = useStored<boolean>("opt:starters", true);
   const [fitOnly, setFitOnly] = useStored<boolean>("opt:fit", true);
-  const [risk, setRisk] = useStored<Risk>("opt:risk", "neutral");
-  const [res, setRes] = useState<ReturnType<typeof optimise> | "none" | null>(null);
-  const [base, setBase] = useState<ReturnType<typeof optimise>>(null);   // the neutral solution, to show what the variance setting costs
+  const [res, setRes] = useState<{ chip: Chip; gws: number[]; squad: Player[] } | "none" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [scan, setScan] = useState<{ gw: number; fh: number }[] | null>(null);
+  const [shownGw, setShownGw] = useState<number | null>(null);
+
+  const mine = myIds.map((id) => d.byId.get(id)).filter((p): p is Player => !!p);
+  const first = d.gws[0], last = d.gws[d.gws.length - 1];
+  const gw = d.gws.includes(fhGw) ? fhGw : first;
+  const wcGws = d.gws.filter((g) => g >= first && g <= Math.min(last, first + wcLen - 1));
+  const gwsFor = (c: Chip) => (c === "fh" ? [gw] : wcGws);
+
+  const pool = (gws: number[]) => d.players.filter((p) => locked.includes(p.id) || (
+    (!startersOnly || p.fixtures.some((f) => gws.includes(f.gw) && f.xi)) &&
+    (!fitOnly || p.status === "a" || (p.status === "d" && (p.chance_next ?? 0) >= 75))));
+  const solve = (c: Chip, gws: number[]) => optimise({ players: pool(gws), from: gws[0], to: gws[gws.length - 1], excluded, budget,
+    locked: new Set(locked), banned: new Set(banned), benchWeight: c === "fh" ? 0.02 : benchW, captain: c === "fh" });
+  const weekly = (sq: Player[], gws: number[]) => gws.reduce((s, g) => s + bestLineup(sq, g, excluded).points, 0);
 
   const run = () => {
     setBusy(true);
     setTimeout(() => {
-      const players = d.players.filter((p) => locked.includes(p.id) || (
-        (!startersOnly || p.fixtures.some((f) => f.gw >= from && f.gw <= to && f.xi)) &&
-        (!fitOnly || p.status === "a" || (p.status === "d" && (p.chance_next ?? 0) >= 75))));
-      const opts = { players, from, to, excluded, budget, locked: new Set(locked), banned: new Set(banned), benchWeight: benchW };
-      const r = optimise({ ...opts, riskWeight: LAMBDA[risk] });
-      setRes(r ?? "none");
-      setBase(r && risk !== "neutral" ? optimise(opts) : null);
+      const gws = gwsFor(chip);
+      const r = solve(chip, gws);
+      setRes(r ? { chip, gws, squad: r.squad } : "none");
+      setShownGw(null);
       setBusy(false);
     }, 20);
   };
+  const runScan = () => {
+    setBusy(true);
+    const out: { gw: number; fh: number }[] = [];
+    const step = (i: number) => {
+      if (i >= d.gws.length) { setScan(out); setBusy(false); return; }
+      const g = d.gws[i];
+      const r = solve("fh", [g]);
+      out.push({ gw: g, fh: r ? weekly(r.squad, [g]) : 0 });
+      setScan([...out]);
+      setTimeout(() => step(i + 1), 10);
+    };
+    setTimeout(() => step(0), 10);
+  };
 
   const ok = res && res !== "none" ? res : null;
+  const okGw = ok ? (shownGw !== null && ok.gws.includes(shownGw) ? shownGw : ok.gws[0]) : null;
   const list = (ids: number[], set: (v: number[]) => void, label: string) => (
     <div className="row" style={{ gap: 6 }}>
       <span className="muted">{label}:</span>
@@ -51,27 +79,26 @@ export default function Optimiser() {
   return (
     <div className="grid">
       <div className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h2>Squad Optimiser</h2>
-            <p className="sub">The 15 that maximise the starting XI's expected points over the range (plus a little for bench cover), under FPL's
-              rules: 2/5/5/3, at most 3 per club, within budget. Solved exactly with an integer program, right here in your browser.
-              The variance setting trades expected points for steadier (Low) or more boom-or-bust (High) players than usual for their xP.
-              Low can cut the XI's spread noticeably; High adds little, because the highest-xP XI is already close to the most volatile.</p>
-          </div>
-          <RangePicker />
+        <h2>Chip Optimiser</h2>
+        <p className="sub">
+          {chip === "fh"
+            ? <>Free Hit: the best 15 for a single gameweek, with no transfer limit; your squad comes back the week after. Picked by
+              the XI's expected points plus the captain's, exactly, under FPL's rules (2/5/5/3, at most 3 per club, within budget).</>
+            : <>Wildcard: a new 15 that you keep, picked for the starting XI's expected points over the next {wcLen} gameweeks (plus a
+              little for bench cover), then scored with the best XI and captain each week and compared with your current squad.</>}
+          {" "}Solved exactly with an integer program in your browser.</p>
+        <div className="row" style={{ gap: 14 }}>
+          <div className="seg">{(["fh", "wc"] as const).map((k) => <button key={k} className={chip === k ? "on" : ""} onClick={() => { setChip(k); setRes(null); }}>{k === "fh" ? "Free Hit" : "Wildcard"}</button>)}</div>
+          {chip === "fh"
+            ? <div className="seg">{d.gws.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setFhGw(g)}>GW{g}</button>)}</div>
+            : <div className="row" style={{ gap: 6 }}><span className="muted">horizon</span>
+              <div className="seg">{[3, 5, 8].filter((n) => n <= d.gws.length).map((n) => <button key={n} className={wcLen === n ? "on" : ""} onClick={() => setWcLen(n)}>{n} GWs</button>)}</div></div>}
         </div>
-        <div className="row">
+        <div className="row" style={{ marginTop: 8 }}>
           <label className="row" style={{ gap: 6 }}>budget £<input type="number" step={0.1} value={budget} onChange={(e) => setBudget(Number(e.target.value))} style={{ width: 80 }} />m</label>
           <button className="btn small" onClick={() => setBudget(BUDGET + bank)}>use my budget (£{fmt(BUDGET + bank)}m)</button>
-          <label className="row" style={{ gap: 6 }} title="How much a bench player's xP counts, relative to a starter's">
-            bench weight <input type="range" min={0} max={0.5} step={0.05} value={benchW} onChange={(e) => setBenchW(Number(e.target.value))} /> <span className="num">{benchW.toFixed(2)}</span>
-          </label>
-          <div className="row" style={{ gap: 6 }} title="Objective: xP + λ × each player's variance above the typical for his position and xP (λ = −0.2, 0, +0.2); players treated as independent">
-            <span className="muted">variance</span>
-            <div className="seg">{(["averse", "neutral", "seeking"] as const).map((k) =>
-              <button key={k} className={risk === k ? "on" : ""} onClick={() => setRisk(k)}>{k === "averse" ? "Low" : k === "neutral" ? "Neutral" : "High"}</button>)}</div>
-          </div>
+          {chip === "wc" && <label className="row" style={{ gap: 6 }} title="How much a bench player's xP counts, relative to a starter's">
+            bench weight <input type="range" min={0} max={0.5} step={0.05} value={benchW} onChange={(e) => setBenchW(Number(e.target.value))} /> <span className="num">{benchW.toFixed(2)}</span></label>}
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={startersOnly} onChange={(e) => setStartersOnly(e.target.checked)} /> probable starters</label>
           <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={fitOnly} onChange={(e) => setFitOnly(e.target.checked)} /> fit only</label>
         </div>
@@ -80,51 +107,79 @@ export default function Optimiser() {
           {list(banned, setBanned, "Never pick")}
         </div>
         <div className="row" style={{ marginTop: 12 }}>
-          <button className="btn primary" onClick={run} disabled={busy}>{busy ? "Solving…" : "Optimise my squad"}</button>
-          {ok && <button className="btn" onClick={() => setSquad(ok.squad.map((p) => p.id))}>Load into My squad{squad.length ? " (replaces it)" : ""}</button>}
+          <button className="btn primary" onClick={run} disabled={busy}>{busy ? "Solving…" : chip === "fh" ? `Build my GW${gw} Free Hit` : "Build my Wildcard"}</button>
+          {chip === "fh" && <button className="btn" onClick={runScan} disabled={busy}>Which gameweek to Free Hit?</button>}
+          {ok && ok.chip === "wc" && <button className="btn" onClick={() => setSquad(ok.squad.map((p) => p.id))}>Load into My squad{mine.length ? " (replaces it)" : ""}</button>}
           {res === "none" && <span style={{ color: "var(--pink)" }}>No squad satisfies those constraints.</span>}
         </div>
       </div>
 
-      {ok && <Result squad={ok.squad} xi={ok.xi} value={ok.value} variance={ok.variance} base={base} />}
+      {scan && chip === "fh" && <FhScan rows={scan.map((r) => ({ ...r, mine: mine.length === 15 ? weekly(mine, [r.gw]) : null }))} total={d.gws.length} squadSize={mine.length} />}
+
+      {ok && okGw !== null && (() => {
+        const chipPts = weekly(ok.squad, ok.gws), minePts = mine.length === 15 ? weekly(mine, ok.gws) : null;
+        const cost = ok.squad.reduce((s, p) => s + p.price, 0);
+        const keep = new Set(myIds);
+        const span = ok.gws.length === 1 ? `GW${ok.gws[0]}` : `GW${ok.gws[0]}–${ok.gws[ok.gws.length - 1]}`;
+        return (
+          <div className="panel">
+            <div className="kpis" style={{ marginBottom: 12 }}>
+              <div className="kpi"><div className="v num">{fmt(chipPts)}</div><div className="l">{ok.chip === "fh" ? "Free Hit" : "Wildcard"} squad, {span} (best XI + captain each week)</div></div>
+              {minePts !== null && <div className="kpi"><div className="v num">{fmt(minePts)}</div><div className="l">your current squad, same weeks</div></div>}
+              {minePts !== null && <div className="kpi"><div className="v num" style={{ color: chipPts - minePts > 0 ? "var(--accent)" : undefined }}>{chipPts - minePts >= 0 ? "+" : "−"}{fmt(Math.abs(chipPts - minePts))}</div><div className="l">what the chip adds</div></div>}
+              <div className="kpi"><div className="v num">£{fmt(cost)}m</div><div className="l">squad cost · {ok.squad.filter((p) => !keep.has(p.id)).length} players not in your squad</div></div>
+            </div>
+            {ok.gws.length > 1 && <div className="seg" style={{ marginBottom: 8 }}>{ok.gws.map((g) => <button key={g} className={okGw === g ? "on" : ""} onClick={() => setShownGw(g)}>GW{g}</button>)}</div>}
+            <Pitch lineup={bestLineup(ok.squad, okGw, excluded)} fresh={mine.length ? new Set(ok.squad.filter((p) => !keep.has(p.id)).map((p) => p.id)) : undefined} />
+            <p className="faint" style={{ fontSize: 12, margin: "8px 0 0" }}>IN marks players you don't own. {ok.chip === "fh"
+              ? "Your budget on a Free Hit is your squad's selling value plus the bank; selling prices are private, so current prices are used."
+              : "A Wildcard is permanent: load it into My squad to plan the weeks after it."}</p>
+          </div>
+        );
+      })()}
     </div>
   );
 }
 
-function Result({ squad, xi, value, variance, base }: { squad: Player[]; xi: Player[]; value: number; variance: number; base: ReturnType<typeof optimise> }) {
-  const { from, to, excluded, mode } = useApp();
-  const cost = squad.reduce((s, p) => s + p.price, 0);
+function FhScan({ rows, total, squadSize }: { rows: { gw: number; fh: number; mine: number | null }[]; total: number; squadSize: number }) {
+  const has = squadSize === 15;
+  const gain = (r: { fh: number; mine: number | null }) => r.fh - (r.mine ?? 0);
+  const best = has ? rows.reduce((b, r) => (gain(r) > gain(b) ? r : b), rows[0]) : null;
+  const top = Math.max(...rows.map((r) => r.fh), 1);
   return (
     <div className="panel">
-      <div className="kpis" style={{ marginBottom: 12 }}>
-        <div className="kpi"><div className="v num">{fmt(value)}</div><div className="l">XI expected points GW{from}–{to} (fixed XI, no captain)</div></div>
-        <div className="kpi"><div className="v num">±{fmt(Math.sqrt(variance))}</div><div className="l">XI spread (SD; players independent)</div></div>
-        <div className="kpi"><div className="v num">£{fmt(cost)}m</div><div className="l">squad cost</div></div>
-        {base && <div className="kpi"><div className="v num">{value - base.value >= 0 ? "+" : "−"}{fmt(Math.abs(value - base.value), 2)}</div>
-          <div className="l">xP vs the neutral XI (SD {fmt(Math.sqrt(base.variance))} → {fmt(Math.sqrt(variance))})</div></div>}
+      <h3>Free Hit by gameweek{rows.length < total ? ` (${rows.length}/${total} solved…)` : ""}</h3>
+      <p className="sub" style={{ fontSize: 13 }}>
+        The best Free Hit squad's expected points each week{has
+          ? ", against your current squad's best XI and captain that week. The gain is what the chip is worth that week; blanks and doubles show up here."
+          : "."}
+      </p>
+      {!has && <p className="note">Add your 15 players under My squad ({squadSize}/15 now) to compare each week against your current squad.</p>}
+      <div className="grid" style={{ gap: 6 }}>
+        {has && (
+          <div className="row muted" style={{ gap: 8, fontSize: 12 }}>
+            <span style={{ width: 44 }} /><span style={{ flex: 1 }} />
+            <span style={{ width: 64, textAlign: "right" }}>Free Hit</span>
+            <span style={{ width: 64, textAlign: "right" }}>Your squad</span>
+            <span style={{ width: 56, textAlign: "right" }}>Gain</span>
+          </div>
+        )}
+        {rows.map((r) => (
+          <div key={r.gw} className="row" style={{ gap: 8 }}>
+            <b style={{ width: 44 }}>GW{r.gw}</b>
+            <div style={{ flex: 1, position: "relative", height: 18, background: "var(--panel-2)", borderRadius: 4 }}>
+              {has && <div style={{ position: "absolute", inset: 0, width: `${(100 * (r.mine ?? 0)) / top}%`, background: "var(--series-1)", opacity: 0.45, borderRadius: 4 }} />}
+              <div style={{ position: "absolute", left: has ? `${(100 * (r.mine ?? 0)) / top}%` : 0, top: 0, bottom: 0, width: `${(100 * Math.max(0, gain(r))) / top}%`, background: r === best ? "var(--accent)" : "var(--series-3)", borderRadius: 4 }} />
+            </div>
+            <span className="num" style={{ width: 64, textAlign: "right" }}>{fmt(r.fh)}</span>
+            {has && <>
+              <span className="num" style={{ width: 64, textAlign: "right" }}>{fmt(r.mine ?? 0)}</span>
+              <b className="num" style={{ width: 56, textAlign: "right", color: r === best ? "var(--accent)" : undefined }}>+{fmt(gain(r))}</b>
+            </>}
+          </div>
+        ))}
       </div>
-      <div className="tablewrap">
-        <table className="t">
-          <thead><tr><th>Player</th><th>Team</th><th className="r">£m</th><th className="r" title={XP_TITLE[mode]}>xP</th><th className="r">xP/£m</th><th></th></tr></thead>
-          <tbody>
-            {POSITIONS.flatMap((pos) => squad.filter((p) => p.pos === pos)
-              .sort((a, b) => Number(xi.includes(b)) - Number(xi.includes(a)) || rangeXp(b, from, to, excluded) - rangeXp(a, from, to, excluded)))
-              .map((p) => {
-                const v = rangeXp(p, from, to, excluded);
-                return (
-                  <tr key={p.id} style={{ opacity: xi.includes(p) ? 1 : 0.6 }}>
-                    <td><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
-                    <td><TeamShort id={p.team} /></td>
-                    <td className="r num">{fmt(p.price)}</td>
-                    <td className="r num"><b>{fmt(v)}</b></td>
-                    <td className="r num">{fmt(v / p.price, 2)}</td>
-                    <td className="muted">{xi.includes(p) ? "XI" : "bench"}</td>
-                  </tr>
-                );
-              })}
-          </tbody>
-        </table>
-      </div>
+      {has && <div className="legend"><span><i style={{ background: "var(--series-1)", opacity: 0.45 }} />your squad</span><span><i style={{ background: "var(--series-3)" }} />extra from the Free Hit</span><span><i style={{ background: "var(--accent)" }} />best week to play it</span></div>}
     </div>
   );
 }
