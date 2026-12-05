@@ -25,7 +25,8 @@ if (requireAccess && !(await behindAccess(siteUrl))) {
   process.exit(2);
 }
 
-const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit" });
+// On Windows npm and npx are .cmd shims, which need a shell to start (all arguments here are fixed strings).
+const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit", shell: process.platform === "win32" });
 run("npm", ["run", "build"]);
 run("npx", ["wrangler", "pages", "deploy", "dist", "--project-name", project, "--branch", "main", "--commit-dirty=true", "--force"]);
 console.log(`deploy: live at ${siteUrl}`);
