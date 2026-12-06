@@ -1,4 +1,5 @@
-// Shape of public/data/forecast.json, written by xFPL/analysis/26_forecast.py (schema_version 3).
+// Shape of public/data/forecast.json, written by xFPL/analysis/26_forecast.py (schema_version 4).
+// The contract is xFPL/contracts/forecast.schema.json; change it, SCHEMA in 26_forecast.py and this file together.
 // Schema 3 adds availability (p_start, p_sub), xP given a substitute appearance and the full mixture (`full`).
 
 export type Pos = "GKP" | "DEF" | "MID" | "FWD";

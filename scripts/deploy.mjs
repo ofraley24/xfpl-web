@@ -4,6 +4,7 @@
 // --force keeps wrangler on classic Pages (it otherwise may deploy a public Worker instead, as on 2026-10-15).
 // Env: XFPL_PAGES_PROJECT (default "xfpl"), XFPL_SITE_URL (default https://<project>.pages.dev).
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 const project = process.env.XFPL_PAGES_PROJECT ?? "xfpl";
 const siteUrl = process.env.XFPL_SITE_URL ?? `https://${project}.pages.dev`;
@@ -27,5 +28,11 @@ if (requireAccess && !(await behindAccess(siteUrl))) {
 
 const run = (cmd, args) => execFileSync(cmd, args, { stdio: "inherit" });
 run("npm", ["run", "build"]);
+// Never publish the synthetic sample (fixtures/sample/, used when no real forecast is available).
+const built = JSON.parse(readFileSync("dist/data/forecast.json", "utf8"));
+if (built?.model?.tag === "SAMPLE") {
+  console.error("deploy: dist/data/forecast.json is the synthetic sample, not a real forecast; refusing to deploy");
+  process.exit(3);
+}
 run("npx", ["wrangler", "pages", "deploy", "dist", "--project-name", project, "--branch", "main", "--commit-dirty=true", "--force"]);
 console.log(`deploy: live at ${siteUrl}`);

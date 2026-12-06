@@ -1,13 +1,23 @@
 // Copy the newest forecast JSON from the research repo (../xFPL/data/forecasts) to public/data/forecast.json.
 // Forecast files are data, not code: public/data is gitignored.
+// If there is no research repo data (a fresh clone, CI, a cloud session) and no forecast yet, fall back to the
+// committed SYNTHETIC sample in fixtures/sample/ so the site still builds and runs. Never overrides real data.
 import { readdirSync, copyFileSync, mkdirSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const src = resolve(process.env.XFPL_FORECASTS ?? "../xFPL/data/forecasts");
 const dst = resolve("public/data");
 mkdirSync(dst, { recursive: true });
+function useSampleIfEmpty() {
+  const sample = resolve("fixtures/sample/forecast.json");
+  if (!existsSync(join(dst, "forecast.json")) && existsSync(sample)) {
+    copyFileSync(sample, join(dst, "forecast.json"));
+    console.warn("sync-data: no real forecast available; using the SYNTHETIC sample (fixtures/sample/forecast.json)");
+  }
+}
 if (!existsSync(src)) {
   console.warn(`sync-data: ${src} not found; keeping public/data as it is`);
+  useSampleIfEmpty();
   process.exit(0);
 }
 const files = readdirSync(src).filter((f) => /^forecast_.*\.json$/.test(f)).sort((a, b) => {
@@ -16,6 +26,7 @@ const files = readdirSync(src).filter((f) => /^forecast_.*\.json$/.test(f)).sort
 });
 if (!files.length) {
   console.warn("sync-data: no forecast files found");
+  useSampleIfEmpty();
   process.exit(0);
 }
 const latest = files[files.length - 1];

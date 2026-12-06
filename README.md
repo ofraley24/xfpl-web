@@ -1,12 +1,20 @@
 # Quantitative FPL
 
 A transfer-planning site for Fantasy Premier League, built on the xP model in the research repository
-([xFPL](https://github.com/ofraley24/xFPL)). It reads one file, `public/data/forecast.json`, written before each
-deadline by `xFPL/analysis/26_forecast.py`.
+([xFPL](https://github.com/ofraley24/xFPL)). Its main input is `public/data/forecast.json`, written before each
+deadline by `xFPL/analysis/26_forecast.py` (the other data files are listed under "Data contract").
 
-**Every number is expected FPL points given that the player starts.** The model does not estimate starting chances:
-the site shows FPL's injury flags, a "probable starters" filter (recent starts + availability), and lets you switch any
-fixture off.
+**Headline numbers are expected FPL points given that the player starts.** An availability model (P(start), P(sub))
+and a "full model" mixture are also in the forecast (schema 3+); the site's "If he starts / Full model" toggle switches
+between them. FPL's injury flags are shown, and any fixture can be switched off.
+
+## No data? Use the sample
+
+A fresh clone has no `public/data/*.json` (data is gitignored). `npm run dev` / `npm run build` then fall back to the
+committed **synthetic** `fixtures/sample/forecast.json` (invented teams and players, not model output), so the site
+builds and runs anywhere. `npm run deploy` refuses to publish it. The sample is generated and validated by the
+research repo: `xFPL/contracts/make_sample.py` and `validate_forecast.py`. Pages that need the other data files
+(Stats, The paper, Track record, elite ownership) show their load-error state with the sample.
 
 ## Run it
 
@@ -51,6 +59,9 @@ starts**; it is labelled quietly in the metric names and explained in the paper.
 | Track record | each locked pre-deadline forecast scored after its gameweek against FPL's own projection (`track_record.json`); this week's provenance and quality gates |
 
 ## Data contract (`forecast.json`, schema 4)
+
+The machine-readable contract is `xFPL/contracts/forecast.schema.json` (validate a file with
+`python contracts/validate_forecast.py <file>` in the research repo). `src/types.ts` mirrors it by hand; change both together.
 
 Also synced: `stats.json` (27), `evidence.json` (28), `track_record.json` (29).
 
