@@ -19,10 +19,10 @@ npm run build      # static site in dist/ (open with `npm run preview`)
 ## Deploy (Cloudflare Pages)
 
 ```bash
-npm run deploy     # build, then upload dist/ to the Pages project "xfpl" (direct upload; data never goes through git)
+npm run deploy     # build, then upload dist/ to the Pages project "quantitative-fpl" (https://quantitative-fpl.pages.dev) (direct upload; data never goes through git)
 ```
 
-The site is public; `public/_headers` sets `noindex`. `npm run deploy -- --require-access` refuses unless the live URL
+The site is public and indexable (`robots.txt`, `sitemap.xml`); `public/_headers` sets `noindex` only on `/api/*`. The old project `xfpl` (xfpl.pages.dev) serves only a 301 redirect, from `redirect-old/`. `npm run deploy -- --require-access` refuses unless the live URL
 redirects to Cloudflare Access, for when it is made private again. The research repo's `pipeline/auto_refresh.py` runs
 `npm run deploy` after each successful weekly refresh (log: `xFPL/data/logs/deploy.log`). Override the project or URL
 with `XFPL_PAGES_PROJECT` / `XFPL_SITE_URL`.

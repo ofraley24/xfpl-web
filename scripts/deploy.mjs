@@ -1,11 +1,11 @@
 // Build the site and upload dist/ to Cloudflare Pages (direct upload; data never goes through git).
-// The site is public (owner's decision, 2026-10-18; public/_headers sets noindex). Pass --require-access to refuse
+// The site is public (owner's decision, 2026-10-18) and open to search engines since 2026-12-10 (only /api/* is noindex). Pass --require-access to refuse
 // unless the live URL redirects to Cloudflare Access (<team>.cloudflareaccess.com), e.g. if it is made private again.
 // --force keeps wrangler on classic Pages (it otherwise may deploy a public Worker instead, as on 2026-10-15).
-// Env: XFPL_PAGES_PROJECT (default "xfpl"), XFPL_SITE_URL (default https://<project>.pages.dev).
+// Env: XFPL_PAGES_PROJECT (default "quantitative-fpl"; the old "xfpl" project only redirects here, see redirect-old/), XFPL_SITE_URL (default https://<project>.pages.dev).
 import { execFileSync } from "node:child_process";
 
-const project = process.env.XFPL_PAGES_PROJECT ?? "xfpl";
+const project = process.env.XFPL_PAGES_PROJECT ?? "quantitative-fpl";
 const siteUrl = process.env.XFPL_SITE_URL ?? `https://${project}.pages.dev`;
 const requireAccess = process.argv.includes("--require-access");
 
