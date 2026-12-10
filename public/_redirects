@@ -1,0 +1,2 @@
+# Google Search Console file check needs this exact path with no redirect (Pages would 308 a .html file).
+/google3fd925cb7100730d.html /google-site-verification.txt 200
