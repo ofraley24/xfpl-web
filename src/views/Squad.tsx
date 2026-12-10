@@ -265,7 +265,7 @@ function PlanCard({ imported, squad, lineups }: { imported: ImportedTeam; squad:
 /** The field's effective ownership for the chosen field: top 10k / 100k from the elite file, else overall ownership. */
 function useFieldEo() {
   const { d } = useApp();
-  const { v: el } = useJson<Elite>("./data/elite_ownership.json");
+  const { v: el } = useJson<Elite>("/data/elite_ownership.json");
   const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
   const field: Field = el ? fieldRaw : "all";
   const { eo, cap } = useMemo(() => {

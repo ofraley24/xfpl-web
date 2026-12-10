@@ -15,34 +15,61 @@ import Paper from "./views/Paper";
 import TrackRecord from "./views/TrackRecord";
 import PlayerDrawer from "./views/PlayerDrawer";
 
-const NAV: { group: string | null; items: [string, string][] }[] = [
+import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
+
+const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: null, items: [["overview", "Overview"]] },
   { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
   { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
   { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
 ];
-const ROUTES = new Set(NAV.flatMap((g) => g.items.map(([k]) => k)));
-// old bookmarks: pages that were merged into another
-const ALIASES: Record<string, string> = { elite: "squad", risk: "squad", scatter: "stats" };
-export type Route = string;
+export type Route = RouteKey;
 
-export function go(route: Route) {
-  window.location.hash = `#/${route}`;
+const NAV_EVENT = "xfpl:navigate";
+
+// Client-side navigation to a page's own URL (each page is a real, indexable path).
+export function go(route: Route, hash = "") {
+  const url = pathOf(route) + hash;
+  if (window.location.pathname + window.location.hash !== url) window.history.pushState(null, "", url);
+  window.dispatchEvent(new Event(NAV_EVENT));
+}
+
+// Props for an in-app link: a real href (crawlable, opens in a new tab) that navigates without a reload on a plain click.
+export function linkTo(route: Route) {
+  return {
+    href: pathOf(route),
+    onClick: (e: { preventDefault(): void; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; button: number }) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault();
+      go(route);
+    },
+  };
 }
 
 function useRoute(): Route {
-  const read = () => {
-    const h = window.location.hash.replace(/^#\/?/, "").split("/")[0];
-    const r = ALIASES[h] ?? h;
-    return ROUTES.has(r) ? r : "overview";
+  // Old #/<page>[/<section>] links move to the page's path (a section becomes #<section>).
+  const fromOldHash = () => {
+    const old = routeFromOldHash(window.location.hash);
+    if (old) window.history.replaceState(null, "", pathOf(old.key) + (old.sub ? `#${old.sub}` : ""));
+    return !!old;
   };
-  const [r, setR] = useState(read);
+  const [r, setR] = useState<Route>(() => { fromOldHash(); return routeFromPath(window.location.pathname); });
   useEffect(() => {
-    const on = () => { setR(read()); window.scrollTo(0, 0); };
-    window.addEventListener("hashchange", on);
-    return () => window.removeEventListener("hashchange", on);
+    const on = (e: Event) => {
+      const moved = e.type === "hashchange" && fromOldHash();
+      setR(routeFromPath(window.location.pathname));
+      if (e.type === NAV_EVENT || moved) window.scrollTo(0, 0);
+    };
+    const evs = ["popstate", "hashchange", NAV_EVENT];
+    evs.forEach((t) => window.addEventListener(t, on));
+    return () => evs.forEach((t) => window.removeEventListener(t, on));
   }, []);
+  useEffect(() => {
+    const m = BY_KEY.get(r)!;
+    document.title = m.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", m.description);
+  }, [r]);
   return r;
 }
 
@@ -50,7 +77,7 @@ export default function App() {
   const [d, setD] = useState<Derived | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    fetch("./data/forecast.json")
+    fetch("/data/forecast.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((fc: Forecast) => setD(derive(fc)))
       .catch((e) => setErr(String(e)));
@@ -134,9 +161,9 @@ function Loaded({ d: d0 }: { d: Derived }) {
               <div key={g.group ?? "home"} className="nav-group">
                 {g.group && <div className="nav-label">{g.group}</div>}
                 {g.items.map(([k, label]) => (
-                  <button key={k} className={`nav-item ${route === k ? "on" : ""}`} onClick={() => go(k)}>
+                  <a key={k} className={`nav-item ${route === k ? "on" : ""}`} aria-current={route === k ? "page" : undefined} {...linkTo(k)}>
                     <span>{label}</span>{k === "compare" && compare.length ? <span className="faint">{compare.length}</span> : null}
-                  </button>
+                  </a>
                 ))}
               </div>
             ))}
@@ -160,7 +187,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
               {mode === "start"
                 ? <>xP = expected FPL points <b>if the player starts</b>.</>
                 : <>xP = expected FPL points <b>weighted by the chance he starts or comes on</b>; FPL's injury flags are applied as a rule of thumb.</>}{" "}
-              <a href="#/paper" onClick={() => go("paper")}>How it's built</a>
+              <a {...linkTo("paper")}>How it's built</a>
             </div>
             {d.fc.understat_standin && (
               <div className="faint" style={{ fontSize: 11.5, lineHeight: 1.4 }} title={d.fc.understat_standin.note}>

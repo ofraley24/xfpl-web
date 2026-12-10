@@ -31,7 +31,7 @@ export function useStats() {
   const [doc, setDoc] = useState<StatsDoc | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    cache ??= fetch("./data/stats.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
+    cache ??= fetch("/data/stats.json").then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))));
     cache.then(setDoc).catch((e) => { cache = null; setErr(String(e)); });
   }, []);
   return { doc, err };

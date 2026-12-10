@@ -1,7 +1,7 @@
 import katex from "katex";
 import "katex/dist/katex.min.css";
 import { useEffect, useMemo } from "react";
-import { go } from "../App";
+import { linkTo } from "../App";
 import { HorizonChart, PitChart, RatioChart, ReliabilityChart, ratioOf } from "../charts";
 import { useEvidence, useTrack, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence, type Track } from "../evidence";
 
@@ -31,7 +31,7 @@ export default function Paper() {
   const { v: ev, err } = useEvidence();
   const { v: tr } = useTrack();
   useEffect(() => {
-    const sub = window.location.hash.split("/")[2];   // #/paper/<section id>
+    const sub = window.location.hash.slice(1);   // /fpl-expected-points-model#<section id>
     if (ev && sub) setTimeout(() => document.getElementById(sub)?.scrollIntoView({ behavior: "smooth" }), 60);
   }, [ev]);
   if (err) return <div className="panel">The evidence file is missing ({err}).</div>;
@@ -66,7 +66,7 @@ export default function Paper() {
           all {ev.full.rows.toLocaleString()} development player-fixtures.</>}</p>
       </div>
       <nav className="toc" aria-label="Contents">
-        {secs.map(([id, t], i) => <a key={id} href={`#/paper`} onClick={(e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{i + 1}. {t}</a>)}
+        {secs.map(([id, t], i) => <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); history.replaceState(null, "", `#${id}`); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }}>{i + 1}. {t}</a>)}
       </nav>
 
       <h2 id="question">{H("question")}The question and the rules</h2>
@@ -231,7 +231,7 @@ export default function Paper() {
         as a benchmark.</p>
       <p>A fair comparison needs FPL's projection captured <i>before</i> each deadline. Snapshots began on 11 October 2026, and from
         gameweek 7 every locked forecast is scored against FPL's projection taken at the same moment, and against its last projection
-        before the deadline. <a href="#/record" onClick={() => go("record")}>See the live track record.</a></p>
+        before the deadline. <a {...linkTo("record")}>See the live track record.</a></p>
       {tr?.overall && <TrackSummary t={tr} />}
 
       <h2 id="limits">{H("limits")}Limitations</h2>

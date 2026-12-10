@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { go } from "../App";
+import { go, linkTo } from "../App";
 import { fmt, pct, useApp, useStored, XP_LABEL } from "../data";
 import { useJson } from "../evidence";
 import { atLeast } from "../prob";
@@ -12,7 +12,7 @@ const DIFF_EO = 0.1;   // a differential: owned (effectively) by under 10% of th
 
 export default function Overview() {
   const { d, excluded, mode, squad } = useApp();
-  const { v: el } = useJson<Elite>("./data/elite_ownership.json");
+  const { v: el } = useJson<Elite>("/data/elite_ownership.json");
   const gw = d.fc.deadline_gw;
   // the same stored field choice as the My squad planner, so the situation set here carries over
   const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
@@ -52,7 +52,7 @@ export default function Overview() {
         <div className="kicker">Gameweek {gw} · deadline {deadline.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</div>
         <h1>Forecasting points distributions to personalise your strategy.</h1>
         <p className="lede">Every player's full range of outcomes, not just the average, scored against the managers you are competing with.
-          Tell us your situation and the picks follow. <a href="#/paper" onClick={() => go("paper")}>How the model works</a>.</p>
+          Tell us your situation and the picks follow. <a {...linkTo("paper")}>How the model works</a>.</p>
       </header>
 
       <section className="panel">
@@ -70,7 +70,7 @@ export default function Overview() {
         <p className="faint" style={{ margin: "8px 0 0", fontSize: 12 }}>
           {field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
             : <>EO is from gameweek {el!.gw} {fieldName} teams{stale ? ", entered at the last deadline (FPL hides picks until the deadline)" : ""}.</>}{" "}
-          {squad.length ? <>Players in your squad are marked owned.</> : <>Load your team in <a href="#/squad" onClick={() => go("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}
+          {squad.length ? <>Players in your squad are marked owned.</> : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}
         </p>
       </section>
 

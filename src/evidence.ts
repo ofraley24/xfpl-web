@@ -58,5 +58,5 @@ export function useJson<T>(url: string) {
   }, [url]);
   return { v, err };
 }
-export const useEvidence = () => useJson<Evidence>("./data/evidence.json");
-export const useTrack = () => useJson<Track>("./data/track_record.json");
+export const useEvidence = () => useJson<Evidence>("/data/evidence.json");
+export const useTrack = () => useJson<Track>("/data/track_record.json");
