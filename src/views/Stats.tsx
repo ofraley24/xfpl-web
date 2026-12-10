@@ -6,7 +6,7 @@ import {
   type StatPlayer, type StatsDoc, type StatTeam, type Window,
 } from "../stats";
 import type { Pos } from "../types";
-import Figures, { TOP_N } from "./Figures";
+import Figures from "./Figures";
 import { gwList, placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
 
 type Sub = "figures" | "players" | "teams" | "explorer";
@@ -28,7 +28,7 @@ export default function Stats() {
           <div>
             <h2>Stats sheet</h2>
             <p className="sub">What has actually happened this season, through GW{doc.through_gw}: FPL's numbers, Understat's shot data and the
-              model's team ratings. <b>Figures</b> is a short illustrated report on the {TOP_N} most-owned players; the tables cover
+              model's team ratings. <b>Figures</b> is a short illustrated report, each figure on the players who lead on what it plots; the tables cover
               everyone. Click a player for a shot map and percentiles.</p>
             {doc.understat_standin && (
               <p className="sub faint" style={{ fontSize: 12 }}>
@@ -205,7 +205,20 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
   const [tyk, setTyk] = useStored<string>("ex:ty", "xga");
   const [per90, setPer90] = useStored<boolean>("ex:per90", false);
   const [show, setShow] = useStored<Pos[]>("ex:pos", ["GKP", "DEF", "MID", "FWD"]);
-  const top = useMemo(() => new Set([...doc.players].sort((a, b) => b.own - a.own).slice(0, TOP_N).map((p) => p.id)), [doc]);
+  const [topN, setTopN] = useStored<number>("ex:topn", 40);
+  const [minMins, setMinMins] = useStored<number>("ex:minmins", 270);
+  const { squad } = useApp();
+  // the players who lead on either axis (top N by x, top N by y), plus the user's squad: adapts to whatever is plotted
+  const top = useMemo(() => {
+    const pool = doc.players.filter((p) => show.includes(p.pos) && (p.s[w].mins ?? 0) >= minMins);
+    const lead = (k: string) => {
+      const low = STAT.get(k)?.low ?? false;
+      return pool.map((p) => ({ id: p.id, v: statValue(p, w, k, per90) })).filter((r): r is { id: number; v: number } => r.v !== null)
+        .sort((a, b) => (low ? a.v - b.v : b.v - a.v)).slice(0, topN).map((r) => r.id);
+    };
+    const mine = new Set(squad);
+    return new Set([...lead(xk), ...lead(yk), ...pool.filter((p) => mine.has(p.id)).map((p) => p.id)]);
+  }, [doc, show, w, minMins, xk, yk, per90, topN, squad]);
   const [hover, setHover] = useState<{ label: string; x: number; y: number; cx: number; cy: number } | null>(null);
 
   const pts = mode === "players"
@@ -237,7 +250,10 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
               <label className="row" style={{ gap: 4 }}>y <select style={{ width: 200 }} value={yk} onChange={(e) => setYk(e.target.value)}>{PLAYER_STATS.map((s) => <option key={s.key} value={s.key}>{s.label} · {s.desc}</option>)}</select></label>
               <label className="row" style={{ gap: 4 }}><input type="checkbox" checked={per90} onChange={(e) => setPer90(e.target.checked)} /> per 90</label>
               <div className="seg">{POSITIONS.map((p) => <button key={p} className={show.includes(p) ? "on" : ""} onClick={() => setShow(show.includes(p) ? show.filter((x) => x !== p) : [...show, p])}>{p}</button>)}</div>
-              <span className="muted">the {TOP_N} most-owned players</span>
+              <label className="row" style={{ gap: 6 }}><span className="muted">top {topN} on either axis</span>
+                <input type="range" min={10} max={150} step={10} value={topN} onChange={(e) => setTopN(Number(e.target.value))} /></label>
+              <label className="row" style={{ gap: 6 }}><span className="muted">min {minMins} mins</span>
+                <input type="range" min={0} max={900} step={90} value={minMins} onChange={(e) => setMinMins(Number(e.target.value))} /></label>
             </>
           ) : (
             <>

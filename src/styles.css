@@ -164,18 +164,39 @@ table.plain tr.ours td { font-weight: 650; }
   border-left: 1px solid var(--line); box-shadow: var(--shadow); overflow-y: auto; padding: 22px; }
 .close { position: absolute; right: 14px; top: 12px; }
 
-/* ---- pitch */
-.pitch { background: linear-gradient(180deg, #1c6b45, #175a3a); border-radius: 12px; padding: 14px 8px; display: grid; gap: 10px; color: #fff; }
-.line { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
-.shirt { width: 96px; background: rgba(0, 0, 0, .28); border-radius: 9px; padding: 6px 4px; text-align: center; cursor: pointer; position: relative; }
-.shirt .nm { font-weight: 650; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.shirt .xp { font-family: var(--serif); font-size: 20px; font-weight: 600; }
-.shirt .op { font-size: 10px; opacity: .85; }
-.shirt .cap { position: absolute; top: -6px; right: -6px; background: #f4d27a; color: #3a2a00; border-radius: 999px; width: 20px; height: 20px; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
-.shirt.out { opacity: .5; }
-.shirt.fresh { box-shadow: 0 0 0 2px #f4d27a inset; }
-.shirt .in { position: absolute; top: -6px; left: -6px; background: #f4d27a; color: #3a2a00; border-radius: 999px; padding: 0 5px; height: 18px; font-size: 10px; font-weight: 800; display: grid; place-items: center; }
-.benchline { background: rgba(0, 0, 0, .2); border-radius: 9px; padding: 6px; }
+/* ---- pitch (FPL-style: striped grass, kit images, name and info bars, bench strip) */
+.pitchwrap { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+.pitch { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; overflow: hidden; padding: 22px 6px 18px; color: #fff;
+  background:
+    linear-gradient(rgba(255,255,255,.35), rgba(255,255,255,.35)) center 0 / 46% 2px no-repeat,
+    repeating-linear-gradient(180deg, #2d8a4e 0 44px, #33955a 44px 88px); }
+/* penalty box and six-yard box at the top, halfway arc at the bottom */
+.pitch::before { content: ""; position: absolute; left: 50%; top: 0; width: 46%; height: 70px; transform: translateX(-50%);
+  border: 2px solid rgba(255,255,255,.35); border-top: 0; }
+.pitch::after { content: ""; position: absolute; left: 50%; bottom: -60px; width: 120px; height: 120px; transform: translateX(-50%);
+  border: 2px solid rgba(255,255,255,.35); border-radius: 50%; }
+.line { position: relative; z-index: 1; display: flex; justify-content: space-evenly; flex-wrap: nowrap; gap: 4px; }
+/* one size for every player: the width that fits five across (the widest possible row), capped at 96px */
+.kit { flex: 0 0 min(96px, calc((100cqi - 36px) / 5)); min-width: 0; text-align: center; cursor: pointer; position: relative; }
+.kit .img { position: relative; width: 62%; margin: 0 auto 2px; aspect-ratio: 1; }
+.kit .img img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0,0,0,.3)); }
+.kit .noimg { width: 100%; height: 100%; display: grid; place-items: center; background: rgba(0,0,0,.3); border-radius: 8px; font-size: 11px; font-weight: 700; }
+.kit .nm { background: #fff; color: #1a1a1a; font-weight: 650; font-size: 12px; padding: 2px 3px; border-radius: 4px 4px 0 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit .info { background: #37003c; color: #fff; font-size: 10.5px; line-height: 1.25; padding: 2px 3px; border-radius: 0 0 4px 4px;
+  overflow-wrap: anywhere; }
+.kit .info b { font-weight: 800; }
+.kit .badge { position: absolute; border-radius: 999px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 10.5px; font-weight: 800;
+  display: grid; place-items: center; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.kit .badge.cap { top: 0; left: -10px; background: #1a1a1a; color: #fff; }
+.kit .badge.flag { top: 0; right: -10px; }
+.kit .badge.flag.doubt { background: #ffc107; color: #1a1a1a; }
+.kit .badge.flag.out { background: #d81920; color: #fff; }
+.kit .badge.in { bottom: 0; left: -10px; background: #f4d27a; color: #3a2a00; }
+.kit.fresh .nm { box-shadow: 0 0 0 2px #f4d27a inset; }
+.bench { display: flex; justify-content: space-evenly; gap: 4px; padding: 10px 6px 12px; background: #a9d8b8; color: #1a1a1a; }
+.benchlbl { font-size: 10.5px; font-weight: 700; margin-bottom: 2px; color: #24543a; }
+.pitchcap { text-align: center; font-weight: 800; padding: 8px; background: var(--panel-2); color: var(--text); }
 
 /* ---- charts & figures */
 svg text { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
@@ -219,7 +240,8 @@ figure.fig figcaption b { color: var(--text); font-weight: 650; }
   .two, .three { grid-template-columns: minmax(0, 1fr); }
   h1 { font-size: 30px; }
   .article { font-size: 17px; }
-  .shirt { width: 74px; }
+  .kit .nm { font-size: 10.5px; }
+  .kit .info { font-size: 9.5px; }
 }
 
 /* ---- page headers: each view's first panel reads as an editorial header */

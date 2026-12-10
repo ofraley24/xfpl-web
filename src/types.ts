@@ -72,6 +72,7 @@ export interface Team {
   id: number;
   name: string;
   short: string;
+  code?: number; // FPL club code (kit images); forecasts from GW16 on
 }
 
 export interface Fixture {

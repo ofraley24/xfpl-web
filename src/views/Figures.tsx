@@ -1,4 +1,4 @@
-// Stats › Figures: report-style figures for the 25 most-owned players (the ones that move ranks). Each figure states its
+// Stats › Figures: report-style figures, each showing the players that lead on what it plots (plus the user's squad). Each figure states its
 // method and its uncertainty: forecast distributions, value against price, goals and assists against expectation with Poisson
 // limits, shot volume against quality, per-match rates with Wilson intervals, and a heat map of the last six matches.
 import { useMemo, useState, type ReactNode } from "react";
@@ -10,19 +10,24 @@ import { Tooltip } from "../Tooltip";
 import type { Player, Pmf, Pos } from "../types";
 import { placeLabels, POS_SHAPE, PosMarker, RangePicker } from "../ui";
 
+/** How many players each figure shows, besides the user's own squad. */
 export const TOP_N = 25;
 
-/** The TOP_N most-owned players (FPL "selected by"), most owned first. */
-function useTop(doc: StatsDoc) {
-  const { d } = useApp();
-  return useMemo(() => {
-    const src = d.players.length ? d.players.map((p) => ({ id: p.id, own: p.own })) : doc.players.map((p) => ({ id: p.id, own: p.own }));
-    return src.sort((a, b) => b.own - a.own).slice(0, TOP_N).map((p) => p.id);
-  }, [d, doc]);
+/** The n players with the highest score (null or <= 0 left out), plus any of the user's squad with a score. */
+export function pickTop<T extends { id: number }>(xs: T[], score: (x: T) => number | null, n: number, mine: Set<number>): T[] {
+  const ok = xs.map((x) => ({ x, v: score(x) })).filter((r): r is { x: T; v: number } => r.v !== null && r.v > 0).sort((a, b) => b.v - a.v);
+  const top = ok.slice(0, n).map((r) => r.x);
+  const ids = new Set(top.map((x) => x.id));
+  return [...top, ...ok.filter((r) => mine.has(r.x.id) && !ids.has(r.x.id)).map((r) => r.x)];
 }
 
-// ---------------------------------------------------------------- shared pieces
-/** About n round ticks covering lo..hi. */
+/** A player's label in a figure: a star marks the user's own squad. */
+function useLabel() {
+  const { squad } = useApp();
+  const mine = useMemo(() => new Set(squad), [squad]);
+  return (p: { id: number; name: string }) => (mine.has(p.id) ? `${p.name} ★` : p.name);
+}
+
 function ticks(lo: number, hi: number, n = 6) {
   const raw = (hi - lo) / Math.max(1, n), mag = 10 ** Math.floor(Math.log10(raw || 1)), r = raw / mag;
   const step = (r >= 5 ? 10 : r >= 2 ? 5 : r >= 1 ? 2 : 1) * mag;
@@ -68,27 +73,35 @@ type Tip = { x: number; y: number; body: ReactNode } | null;
 
 // ---------------------------------------------------------------- the page
 export default function Figures({ doc, w }: { doc: StatsDoc; w: Window }) {
-  const top = useTop(doc);
+  const { d, from, to, excluded, squad } = useApp();
   const [tip, setTip] = useState<Tip>(null);
-  const byId = useMemo(() => new Map(doc.players.map((p) => [p.id, p])), [doc]);
-  const sp = top.map((id) => byId.get(id)).filter((p): p is StatPlayer => !!p);
+  const mine = useMemo(() => new Set(squad), [squad]);
+  const all = doc.players;
+  // forecasts: the players with the most expected points over the chosen gameweeks
+  const winXp = (p: Player) => p.fixtures.filter((f) => f.gw >= from && f.gw <= to && !excluded.has(fixtureKey(p.id, f.fixture))).reduce((s, f) => s + f.xp, 0);
+  const fcTop = useMemo(() => pickTop(d.players, winXp, TOP_N, mine).map((p) => p.id), [d, from, to, excluded, mine]); // eslint-disable-line
+  const valTop = useMemo(() => pickTop(d.players, winXp, 40, mine).map((p) => p.id), [d, from, to, excluded, mine]); // eslint-disable-line
+  // history: the players with the most of what each figure measures
+  const outfield = useMemo(() => all.filter((p) => p.pos !== "GKP"), [all]);
+  const spExp = useMemo(() => pickTop(outfield, (p) => (p.s[w].npxg ?? 0) + (p.s[w].fxa ?? 0), TOP_N, mine), [outfield, w, mine]);
+  const spShot = useMemo(() => pickTop(outfield, (p) => p.s[w].shots ?? 0, 30, mine), [outfield, w, mine]);
+  const spForm = useMemo(() => pickTop(all, (p) => (p.recent ? p.recent.slice(0, 6).reduce((s, m) => s + m.pts, 0) : null), TOP_N, mine), [all, mine]);
   const wl = w === "season" ? `season to GW${doc.through_gw}` : `GW${doc.windows.last4[0]}–${doc.through_gw}`;
   return (
     <>
       <div className="panel">
         <p className="sub" style={{ margin: 0, fontSize: 13 }}>
-          Every figure plots only the {TOP_N} most-owned players (FPL's selected-by %, {sp[sp.length - 1]?.own.toFixed(1) ?? "–"}% and above): the
-          players whose points move most managers' ranks. Reference lines and limits are fitted on the whole league, so each player is
-          judged against everyone, not just the other {TOP_N - 1}. Figures 1–2 are forecasts for the chosen gameweeks; 3–6 are what has
-          happened ({wl}).
+          Each figure shows the players who lead on what it plots (about {TOP_N}), so the selection changes with the figure, the gameweeks
+          and the time window; your squad is always included and marked ★. Reference lines and limits are fitted on the whole league.
+          Figures 1–2 are forecasts for the chosen gameweeks; 3–6 are what has happened ({wl}).
         </p>
       </div>
-      <ForecastForest setTip={setTip} top={top} n={1} />
-      <ValueFig setTip={setTip} top={top} n={2} />
-      <Expectation sp={sp} w={w} wl={wl} setTip={setTip} n={3} />
-      <ShotProfile sp={sp} w={w} wl={wl} all={doc.players} setTip={setTip} n={4} />
-      <Rates sp={sp} w={w} wl={wl} all={doc.players} setTip={setTip} n={5} />
-      <FormHeat sp={sp} doc={doc} setTip={setTip} n={6} />
+      <ForecastForest setTip={setTip} top={fcTop} n={1} />
+      <ValueFig setTip={setTip} top={valTop} n={2} />
+      <Expectation sp={spExp} w={w} wl={wl} setTip={setTip} n={3} />
+      <ShotProfile sp={spShot} w={w} wl={wl} all={all} setTip={setTip} n={4} />
+      <Rates w={w} wl={wl} all={all} mine={mine} setTip={setTip} n={5} />
+      <FormHeat sp={spForm} doc={doc} setTip={setTip} n={6} />
       {tip && <Tooltip x={tip.x} y={tip.y}>{tip.body}</Tooltip>}
     </>
   );
@@ -114,6 +127,7 @@ function useForecastRows(top: number[]) {
 }
 
 function ForecastForest({ top, setTip, n }: FigProps & { top: number[] }) {
+  const label = useLabel();
   const { from, to, mode, d } = useApp();
   const rows = [...useForecastRows(top)].sort((a, b) => b.xp - a.xp);
   const span = from === to ? `GW${from}` : `GW${from}–${to}`;
@@ -138,7 +152,7 @@ function ForecastForest({ top, setTip, n }: FigProps & { top: number[] }) {
           const c = `var(--pos-${r.p.pos})`, y = yy(i);
           return (
             <g key={r.p.id} onMouseEnter={(e) => setTip({ x: e.clientX, y: e.clientY, body: <><b>{r.p.name}</b> · {d.teams.get(r.p.team)?.short}<br />xP {fmt(r.xp, 2)} · median {r.q[2]}<br />50%: {r.q[1]}–{r.q[3]} · 80%: {r.q[0]}–{r.q[4]} pts</> })} onMouseLeave={() => setTip(null)}>
-              <text x={L - 10} y={y + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{r.p.name} <tspan style={{ fill: "var(--muted)", fontSize: 10.5 }}>{d.teams.get(r.p.team)?.short}</tspan></text>
+              <text x={L - 10} y={y + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{label(r.p)} <tspan style={{ fill: "var(--muted)", fontSize: 10.5 }}>{d.teams.get(r.p.team)?.short}</tspan></text>
               <line x1={sx(r.q[0])} x2={sx(r.q[4])} y1={y} y2={y} stroke={c} strokeWidth={1.5} />
               <rect x={sx(r.q[1])} y={y - 6} width={Math.max(2, sx(r.q[3]) - sx(r.q[1]))} height={12} fill={c} fillOpacity={0.3} stroke={c} />
               <line x1={sx(r.q[2])} x2={sx(r.q[2])} y1={y - 6} y2={y + 6} stroke={c} strokeWidth={2.5} />
@@ -157,6 +171,7 @@ function ForecastForest({ top, setTip, n }: FigProps & { top: number[] }) {
 
 // ---------------------------------------------------------------- 2. value against price
 function ValueFig({ top, setTip, n }: FigProps & { top: number[] }) {
+  const label = useLabel();
   const { d, from, to, excluded, openPlayer } = useApp();
   const span = from === to ? `GW${from}` : `GW${from}–${to}`;
   const rows = useForecastRows(top);
@@ -212,7 +227,7 @@ function ValueFig({ top, setTip, n }: FigProps & { top: number[] }) {
             onMouseLeave={() => setTip(null)} />
         ))}
         {placeLabels(labelled, (r) => ({ x: sx(r.p.price), y: sy(r.xp), text: r.p.name }), W).map(({ item: r, x, y, anchor }) => (
-          <text key={`l${r.p.id}`} x={x} y={y} textAnchor={anchor} style={{ fill: "var(--text)", fontWeight: 600 }}>{r.p.name}</text>
+          <text key={`l${r.p.id}`} x={x} y={y} textAnchor={anchor} style={{ fill: "var(--text)", fontWeight: 600 }}>{label(r.p)}</text>
         ))}
       </svg>
       <PosLegend pos={shown} extra={<span>dashed: league price curve · line: 10–90%</span>} />
@@ -222,6 +237,7 @@ function ValueFig({ top, setTip, n }: FigProps & { top: number[] }) {
 
 // ---------------------------------------------------------------- 3. goals and assists against expectation (caterpillar)
 function Expectation({ sp, w, wl, setTip, n }: FigProps & { sp: StatPlayer[]; w: Window; wl: string }) {
+  const label = useLabel();
   const rows = sp.filter((p) => p.pos !== "GKP").map((p) => {
     const t = p.s[w];
     return { p, xg: t.npxg ?? 0, g: t.npg ?? 0, xa: t.fxa ?? 0, a: t.a ?? 0 };
@@ -267,7 +283,7 @@ function Expectation({ sp, w, wl, setTip, n }: FigProps & { sp: StatPlayer[]; w:
             </g>
           );
         })}
-        {rows.map((r, i) => <text key={`n${r.p.id}`} x={L - 10} y={yy(i) + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{r.p.name} <tspan style={{ fill: `var(--pos-${r.p.pos})` }}>{POS_SHAPE[r.p.pos]}</tspan></text>)}
+        {rows.map((r, i) => <text key={`n${r.p.id}`} x={L - 10} y={yy(i) + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{label(r.p)} <tspan style={{ fill: `var(--pos-${r.p.pos})` }}>{POS_SHAPE[r.p.pos]}</tspan></text>)}
       </svg>
       <div className="legend"><span><i style={{ background: "var(--muted)", opacity: 0.35 }} />95% range at expectation</span><span><i style={{ background: "var(--good)" }} />above</span><span><i style={{ background: "var(--bad)" }} />below</span><span>{outside} of {cells} outside</span></div>
     </Fig>
@@ -276,6 +292,7 @@ function Expectation({ sp, w, wl, setTip, n }: FigProps & { sp: StatPlayer[]; w:
 
 // ---------------------------------------------------------------- 4. shot volume against shot quality
 function ShotProfile({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[]; w: Window; wl: string; all: StatPlayer[] }) {
+  const label = useLabel();
   const { openPlayer } = useApp();
   const pt = (p: StatPlayer) => { const t = p.s[w], m = t.mins ?? 0, s = t.shots ?? 0; return { p, vol: m ? (90 * s) / m : 0, q: s ? (t.npxg ?? 0) / s : 0, shots: s, mins: m }; };
   const rows = sp.filter((p) => p.pos !== "GKP" && (p.s[w].shots ?? 0) >= (w === "season" ? 5 : 3)).map(pt);
@@ -315,7 +332,7 @@ function ShotProfile({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[
             onMouseLeave={() => setTip(null)} />
         ))}
         {placeLabels([...rows].sort((a, b) => b.vol * b.q - a.vol * a.q), (r) => ({ x: sx(r.vol), y: sy(r.q), text: r.p.name }), W - M.r).map(({ item: r, x, y, anchor }) => (
-          <text key={`l${r.p.id}`} x={x} y={y} textAnchor={anchor} style={{ fill: "var(--text)", fontWeight: 600 }}>{r.p.name}</text>
+          <text key={`l${r.p.id}`} x={x} y={y} textAnchor={anchor} style={{ fill: "var(--text)", fontWeight: 600 }}>{label(r.p)}</text>
         ))}
       </svg>
       <PosLegend pos={shown} extra={<span style={{ color: "var(--accent)" }}>curves: equal npxG per 90</span>} />
@@ -324,7 +341,8 @@ function ShotProfile({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[
 }
 
 // ---------------------------------------------------------------- 5. per-match rates with Wilson intervals
-function Rates({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[]; w: Window; wl: string; all: StatPlayer[] }) {
+function Rates({ w, wl, all, mine, setTip, n }: FigProps & { w: Window; wl: string; all: StatPlayer[]; mine: Set<number> }) {
+  const label = useLabel();
   const minN = w === "season" ? 3 : 2;
   const panels = [
     { key: "dc", title: "Defensive-contribution points per appearance", pos: ["DEF", "MID"] as Pos[], k: (p: StatPlayer) => p.s[w].dc_hits ?? 0, n: (p: StatPlayer) => p.s[w].apps ?? 0, unit: "appearances" },
@@ -340,7 +358,7 @@ function Rates({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[]; w: 
       {(() => {
         const data = panels.map((pn) => ({
           pn,
-          rows: sp.filter((p) => pn.pos.includes(p.pos) && pn.n(p) >= minN).map((p) => ({ p, k: pn.k(p), m: pn.n(p) }))
+          rows: pickTop(all.filter((p) => pn.pos.includes(p.pos) && pn.n(p) >= minN), pn.k, 20, mine).map((p) => ({ p, k: pn.k(p), m: pn.n(p) }))
             .map((r) => ({ ...r, rate: r.k / r.m, ci: wilson(r.k, r.m) })).sort((a, b) => b.rate - a.rate),
           lg: (pos: Pos) => { const ps = all.filter((p) => p.pos === pos && pn.n(p) >= minN); const k = ps.reduce((s, p) => s + pn.k(p), 0), m = ps.reduce((s, p) => s + pn.n(p), 0); return m ? k / m : 0; },
         }));
@@ -361,7 +379,7 @@ function Rates({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[]; w: 
                     const y = T + i * RH + RH / 2, c = `var(--pos-${r.p.pos})`;
                     return (
                       <g key={r.p.id} onMouseEnter={(e) => setTip({ x: e.clientX, y: e.clientY, body: <><b>{r.p.name}</b><br />{r.k} of {r.m} {pn.unit} ({pct(r.rate)})<br />95% interval {pct(r.ci[0])}–{pct(r.ci[1])}</> })} onMouseLeave={() => setTip(null)}>
-                        <text x={ox + L - 8} y={y + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{r.p.name} <tspan style={{ fill: "var(--muted)", fontSize: 10.5 }}>{r.k}/{r.m}</tspan></text>
+                        <text x={ox + L - 8} y={y + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12 }}>{label(r.p)} <tspan style={{ fill: "var(--muted)", fontSize: 10.5 }}>{r.k}/{r.m}</tspan></text>
                         <line x1={sx(r.ci[0])} x2={sx(r.ci[1])} y1={y} y2={y} stroke={c} strokeWidth={2} opacity={0.55} />
                         <PosMarker pos={r.p.pos} x={sx(r.rate)} y={y} r={4.5} opacity={1} />
                       </g>
@@ -380,6 +398,7 @@ function Rates({ sp, w, wl, all, setTip, n }: FigProps & { sp: StatPlayer[]; w: 
 
 // ---------------------------------------------------------------- 6. last six matches (heat map)
 function FormHeat({ sp, doc, setTip, n }: FigProps & { sp: StatPlayer[]; doc: StatsDoc }) {
+  const label = useLabel();
   const { d, openPlayer } = useApp();
   const rows = sp.filter((p) => p.recent?.length).map((p) => {
     const ms = [...p.recent!].reverse().slice(-6);   // oldest first
@@ -402,7 +421,7 @@ function FormHeat({ sp, doc, setTip, n }: FigProps & { sp: StatPlayer[]; doc: St
           const y = T + i * RH;
           return (
             <g key={r.p.id}>
-              <text x={L - 10} y={y + RH / 2 + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12, cursor: "pointer" }} onClick={() => openPlayer(r.p.id)}>{r.p.name} <tspan style={{ fill: `var(--pos-${r.p.pos})` }}>{POS_SHAPE[r.p.pos]}</tspan></text>
+              <text x={L - 10} y={y + RH / 2 + 4} textAnchor="end" style={{ fill: "var(--text)", fontSize: 12, cursor: "pointer" }} onClick={() => openPlayer(r.p.id)}>{label(r.p)} <tspan style={{ fill: `var(--pos-${r.p.pos})` }}>{POS_SHAPE[r.p.pos]}</tspan></text>
               {r.ms.map((m, j) => {
                 const x = L + (K - r.ms.length + j) * CW, played = m.mins > 0, t = fill(m.pts);
                 return (
