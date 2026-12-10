@@ -39,8 +39,8 @@ export default function Paper() {
   const { dev, sealed, live } = ev.sets;
   const SETS3 = [[dev, SET_COLOR.dev], [sealed, SET_COLOR.sealed], [live, SET_COLOR.live]] as const;
   const seasonRank = (["dev", "sealed", "live"] as const).flatMap((k) => (ev.sets[k].by_season ?? []).map((s) => ({ ...s, set: k })));
-  const devT = seasonRank.filter((s) => s.set === "dev").map((s) => s.top20.ratio);
-  const devTop20 = devT.length ? [Math.min(...devT), Math.max(...devT)] : [NaN, NaN];
+  const devT = seasonRank.filter((s) => s.set === "dev").map((s) => s.top30.ratio);
+  const devTop = devT.length ? [Math.min(...devT), Math.max(...devT)] : [NaN, NaN];
   const liveGw = live.rounds?.length ? `${Math.min(...live.rounds)}–${Math.max(...live.rounds)}` : "so far";
   const liveCs = live.components.find((c) => c.name === "Clean sheets")?.ratio ?? 1;
   const secs = SECTION_IDS(ev);
@@ -166,28 +166,28 @@ export default function Paper() {
         defensive-contribution points and narrowed the gap between a quiet start and an attacking return; that has not been tested.
         Development also flatters the model a little, because every design choice was made on those seasons.</p>}
       <figure className="fig">
-        <RatioChart lo={0.8} hi={1.2} rows={(["top5", "top10", "top20", "top40", "all"] as const).map((k) => ({
+        <RatioChart lo={0.8} hi={1.2} rows={(["top15", "top30", "top45", "all"] as const).map((k) => ({
           label: k === "all" ? "All starters" : `Each GW's top ${k.slice(3)}`,
           series: SETS3.map(([s, color]) => ({ name: s.label, color, ...ratioOf(s.high_end[k]) })),
         }))} />
         <figcaption><b>Figure 2. The high end.</b> Actual divided by predicted points for the players the model ranks highest each
-          gameweek, with 95% intervals. All three sets are out of sample; none is training data. Development is close to calibrated
-          at the top but runs slightly short in the top 20 and 40 ({dev.high_end.top20.ratio.toFixed(2)} and {dev.high_end.top40.ratio.toFixed(2)}).
-          Some shortfall is expected, because ranking by the forecast favours players whose forecast happens to be too high. In 2025-26
-          the top-ranked players fell about 6.5% short, mostly in goals, concentrated in a few premium players whose output dropped.
-          2026-27 to date is calibrated overall ({live.high_end.all.ratio.toFixed(2)}) and in the top 20 and 40
-          ({live.high_end.top20.ratio.toFixed(2)}, {live.high_end.top40.ratio.toFixed(2)}); its top 10 is at {live.high_end.top10.ratio.toFixed(2)}, with wide intervals.</figcaption>
+          gameweek. All three sets are out of sample; none is training data. The 95% intervals resample players and matches
+          together: the same players fill the top places week after week, and team-mates share a match, so treating each
+          player-gameweek as independent would make them too narrow (resampling matches alone gives intervals about two thirds as wide). Development runs slightly short at the top
+          ({dev.high_end.top15.ratio.toFixed(2)}, {dev.high_end.top30.ratio.toFixed(2)}, {dev.high_end.top45.ratio.toFixed(2)}), as expected:
+          ranking by the forecast favours players whose forecast happens to be too high. In 2025-26 the top 15 fell
+          {" "}{pct(1 - sealed.high_end.top15.ratio)} short, mostly in goals and in a few premium players whose output dropped, but every
+          interval includes 1. 2026-27 to date is at {live.high_end.top15.ratio.toFixed(2)}–{live.high_end.all.ratio.toFixed(2)}, with wide intervals.</figcaption>
       </figure>
       {seasonRank.length > 0 && <figure className="fig">
         <RatioChart lo={0.8} hi={1.2} rows={seasonRank.map((s) => ({
           label: s.season,
-          series: [{ name: SET_NAME[s.set], color: SET_COLOR[s.set], ...ratioOf(s.top20) }],
+          series: [{ name: SET_NAME[s.set], color: SET_COLOR[s.set], ...ratioOf(s.top30) }],
         }))} />
-        <figcaption><b>Figure 2b. The top 20, season by season.</b> Actual divided by predicted points for each gameweek's 20
-          highest forecasts, with 95% intervals. Single development seasons range from {devTop20[0].toFixed(2)} to {devTop20[1].toFixed(2)}, so
-          2025-26 ({sealed.high_end.top20.ratio.toFixed(2)}) is within normal season-to-season variation rather than a break from it.</figcaption>
-      </figure>}
-      <figure className="fig">
+        <figcaption><b>Figure 2b. The top 30, season by season.</b> Actual divided by predicted points for each gameweek's 30
+          highest forecasts, with 95% intervals as in Figure 2. Single development seasons range from {devTop[0].toFixed(2)} to {devTop[1].toFixed(2)}, so
+          2025-26 ({sealed.high_end.top30.ratio.toFixed(2)}) is within normal season-to-season variation rather than a break from it.</figcaption>
+      </figure>}     <figure className="fig">
         <RatioChart lo={0.85} hi={1.15} rows={[...new Set(SETS3.flatMap(([s]) => s.components.map((c) => c.name)))].map((name) => ({
           label: name,
           series: SETS3.flatMap(([s, color]) => s.components.filter((c) => c.name === name).map((c) => ({ name: s.label, color, r: c.ratio }))),
@@ -242,7 +242,7 @@ export default function Paper() {
         <li><b>Substitute appearances</b> reuse the starters' simulation with shorter minutes, and those minutes are predicted
           about 2–4 minutes too long. From 2022-23 the fifth of players least likely to start scored 20–25% less than the full
           model predicted (small absolute values).</li>
-        <li><b>The very top in 2025-26.</b> The highest-ranked players were over-predicted by about 6.5%, mostly in goals.</li>
+        <li><b>The very top in 2025-26.</b> Each gameweek's top 15 were over-predicted by {pct(1 - sealed.high_end.top15.ratio)}, mostly in goals; within season-to-season variation, but in the same direction as development.</li>
         <li><b>Bonus rule changes</b> reach the model only as new seasons accumulate; forwards' bonus is under-predicted by 5–10% in some seasons.</li>
         <li><b>Clean sheets drifted</b> in 2023-24 and 2024-25, a league-wide change no earlier data predicted.</li>
         <li><b>Team-mates' attacking returns</b> are simulated independently (they share goals conceded), so correlations between team-mates are not yet usable.</li>

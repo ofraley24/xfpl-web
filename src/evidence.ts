@@ -10,9 +10,9 @@ export interface EvidenceSet {
   reliability: { pred: number; obs: number; lo: number; hi: number; n: number }[];
   pit: { hist: number[]; c50: number; c80: number };
   components: { name: string; pred: number; obs: number; ratio: number }[];
-  high_end: Record<"top5" | "top10" | "top20" | "top40" | "all", Ratio>;
+  high_end: Record<"top15" | "top30" | "top45" | "all", Ratio>;   // two-way (player x fixture) bootstrap intervals
   // per season; absent in evidence files written before 2026-12-10
-  by_season?: { season: string; starts: number; all: Ratio; top10: Ratio; top20: Ratio; rank: number; rank_pps5: number }[];
+  by_season?: { season: string; starts: number; all: Ratio; top15: Ratio; top30: Ratio; rank: number; rank_pps5: number }[];
 }
 export interface Decile { pred: number; obs: number; n: number }
 // Availability model (xFPL/analysis/30_availability.py): P(start), P(sub), P(no appearance) at the deadline.
