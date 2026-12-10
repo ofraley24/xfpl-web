@@ -41,7 +41,7 @@ export default function Overview() {
     <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /><Owned p={r.p} /></div>
       <div className="faint" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}><TeamShort id={r.p.team} /> · {opp(r.p)} · £{fmt(r.p.price)}m</div></td>
   );
-  const Mini = ({ r }: { r: Row }) => <td style={{ paddingTop: 2, paddingBottom: 0 }}><PmfBars pmf={r.pm} width={96} height={20} maxPts={20} /></td>;
+  const Mini = ({ r }: { r: Row }) => <td style={{ paddingTop: 2, paddingBottom: 0 }}><PmfBars pmf={r.pm} width={112} height={24} maxPts={20} /></td>;
   const pickTitle = aim === "protect" ? "Template to cover" : aim === "steady" ? "10 steady differentials" : aim === "chase" ? "10 punts" : "10 differentials";
   const pickNote = aim === "protect" ? `${Math.round(100 * TEMPLATE_EO)}%+ EO in the ${fieldName}, by the expected points you lose to them without him`
     : `under ${Math.round(100 * DIFF_EO)}% EO in the ${fieldName}${squad.length ? ", not in your squad" : ""}, ${aim === "chase" ? "by P(10+) × (1 − EO)" : "by expected gain on the field"}`;

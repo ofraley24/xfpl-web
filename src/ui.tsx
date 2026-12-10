@@ -147,7 +147,7 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20 }: { pmf: {
         {vals.map((v, i) => {
           const x = lo + i;
           const h = (v / top) * height;
-          const col = x >= 10 ? "var(--series-4)" : x >= 5 ? "var(--series-3)" : "var(--series-1)";
+          const col = x >= 10 ? "var(--pmf-2)" : x >= 5 ? "var(--pmf-1)" : "var(--pmf-0)";
           const dim = hover !== null && hover.i !== i;
           return (
             <g key={i} onMouseMove={(e) => setHover({ i, cx: e.clientX, cy: e.clientY })}>
