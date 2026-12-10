@@ -3,13 +3,15 @@ import "katex/dist/katex.min.css";
 import { useEffect, useMemo } from "react";
 import { go } from "../App";
 import { HorizonChart, PitChart, RatioChart, ReliabilityChart, ratioOf } from "../charts";
-import { useEvidence, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence } from "../evidence";
+import { useEvidence, useTrack, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence, type Track } from "../evidence";
 
 const Eq = ({ tex }: { tex: string }) => {
   const html = useMemo(() => katex.renderToString(tex, { displayMode: true, throwOnError: false }), [tex]);
   return <div className="eq" dangerouslySetInnerHTML={{ __html: html }} />;
 };
 const pct = (x: number, d = 0) => `${(100 * x).toFixed(d)}%`;
+const SET_COLOR = { dev: "var(--series-1)", sealed: "var(--series-2)", live: "var(--series-3)" } as const;
+const SET_NAME = { dev: "Development season", sealed: "2025-26 (held out)", live: "2026-27 so far" } as const;
 
 const SECTIONS = [
   ["question", "The question and the rules"],
@@ -27,6 +29,7 @@ const SECTION_IDS = (ev: { availability?: unknown; full?: unknown }) =>
 
 export default function Paper() {
   const { v: ev, err } = useEvidence();
+  const { v: tr } = useTrack();
   useEffect(() => {
     const sub = window.location.hash.split("/")[2];   // #/paper/<section id>
     if (ev && sub) setTimeout(() => document.getElementById(sub)?.scrollIntoView({ behavior: "smooth" }), 60);
@@ -34,21 +37,27 @@ export default function Paper() {
   if (err) return <div className="panel">The evidence file is missing ({err}).</div>;
   if (!ev) return <div className="muted">Loading…</div>;
   const { dev, sealed, live } = ev.sets;
+  const SETS3 = [[dev, SET_COLOR.dev], [sealed, SET_COLOR.sealed], [live, SET_COLOR.live]] as const;
+  const seasonRank = (["dev", "sealed", "live"] as const).flatMap((k) => (ev.sets[k].by_season ?? []).map((s) => ({ ...s, set: k })));
+  const devT = seasonRank.filter((s) => s.set === "dev").map((s) => s.top20.ratio);
+  const devTop20 = devT.length ? [Math.min(...devT), Math.max(...devT)] : [NaN, NaN];
+  const liveGw = live.rounds?.length ? `${Math.min(...live.rounds)}–${Math.max(...live.rounds)}` : "so far";
+  const liveCs = live.components.find((c) => c.name === "Clean sheets")?.ratio ?? 1;
   const secs = SECTION_IDS(ev);
   const H = (id: string) => <span className="no">{secs.findIndex(([k]) => k === id) + 1}</span>;
   return (
     <article className="article">
       <div className="kicker">Method · condensed paper</div>
       <h1>Forecasting Fantasy Premier League points with a calibrated, leakage-audited model</h1>
-      <div className="byline">Quantitative FPL · October 2026 · condensed from the full Results Report and Mathematical Formulation.
+      <div className="byline">Quantitative FPL · October 2026, revised December 2026 · condensed from the full Results Report and Mathematical Formulation.
         Exact coefficients, hyperparameter values and feature lists are withheld; every result is reported in full.</div>
 
       <div className="abstract">
         <p><b>Abstract.</b> We forecast the FPL points of every player who starts a Premier League match, using only information
           available at the gameweek deadline. The forecast is built from its parts (team strength, player talent, minutes, every
           scoring event, and bonus ranked within the match) and combined by simulation into a full points distribution per player
-          and fixture. Tested walk-forward on six seasons ({dev.starts.toLocaleString()} starts), a sealed 2025-26 season and the
-          first six gameweeks of 2026-27, the model ranks players about twice as well as a points-per-start baseline
+          and fixture. Tested walk-forward on six seasons ({dev.starts.toLocaleString()} starts), a sealed 2025-26 season and
+          2026-27 to date (gameweeks {liveGw}), the model ranks players about twice as well as a points-per-start baseline
           (within-gameweek rank correlation {dev.accuracy.model.rank.toFixed(2)} against {dev.accuracy.pps5.rank.toFixed(2)} in development),
           lowers RMSE by about 10%, and is calibrated to within 1.3% overall. Its predictive distributions are honest: the central
           80% contains {pct(dev.pit.c80)} of outcomes. All 15 leakage-audit tests pass. Forecasts made up to eight gameweeks ahead
@@ -73,7 +82,9 @@ export default function Paper() {
         so a player's history follows them across leagues); FPL's per-match records since 2016-17; and timestamped snapshots of the
         live FPL API. A crosswalk matches FPL fixtures, teams and players to Understat with 100% fixture coverage.</p>
       <p><b>Evaluation protocol.</b> Every design choice was made on six walk-forward development seasons (2019-20 to 2024-25), each
-        fitted only on earlier seasons. 2025-26 was held out, and 2026-27's first gameweeks were held out until late in development.
+        fitted only on earlier seasons. 2025-26 was held out, and 2026-27's first six gameweeks were held out until late in development as the final test.
+        Later 2026-27 gameweeks are scored with the same saved model as they finish, from the same deadline-dated records; nothing
+        is refitted, and the set is reported whatever it shows.
         Changes to the model were judged by rules written down before each run.</p>
 
       <h2 id="model">{H("model")}How the model works</h2>
@@ -146,29 +157,51 @@ export default function Paper() {
           actual points were {dev.high_end.all.ratio.toFixed(3)} of predicted in development, {sealed.high_end.all.ratio.toFixed(3)} in
           2025-26 and {live.high_end.all.ratio.toFixed(3)} in 2026-27.</figcaption>
       </figure>
+      {seasonRank.length > 0 && <p>Ranking is harder in some seasons than others. Season by season the model's rank correlation
+        ran from {seasonRank.filter((s) => s.set === "dev").map((s) => s.rank).reduce((a, b) => Math.min(a, b)).toFixed(2)} to {seasonRank.filter((s) => s.set === "dev").map((s) => s.rank).reduce((a, b) => Math.max(a, b)).toFixed(2)} in
+        development, then fell to {sealed.accuracy.model.rank.toFixed(2)} in 2025-26 and {live.accuracy.model.rank.toFixed(2)} in 2026-27. The
+        baseline fell at least as far ({dev.accuracy.pps5.rank.toFixed(2)} → {sealed.accuracy.pps5.rank.toFixed(2)} and {live.accuracy.pps5.rank.toFixed(2)}),
+        so the model's lead held or grew: {(sealed.accuracy.model.rank / sealed.accuracy.pps5.rank).toFixed(1)}× the baseline in 2025-26, against {(dev.accuracy.model.rank / dev.accuracy.pps5.rank).toFixed(1)}× in
+        development. These seasons were harder to rank for any method. One plausible reason is the 2025-26 rules, which added
+        defensive-contribution points and narrowed the gap between a quiet start and an attacking return; that has not been tested.
+        Development also flatters the model a little, because every design choice was made on those seasons.</p>}
       <figure className="fig">
         <RatioChart lo={0.8} hi={1.2} rows={(["top5", "top10", "top20", "top40", "all"] as const).map((k) => ({
           label: k === "all" ? "All starters" : `Each GW's top ${k.slice(3)}`,
-          series: [{ name: dev.label, color: "var(--series-1)", ...ratioOf(dev.high_end[k]) }, { name: sealed.label, color: "var(--series-2)", ...ratioOf(sealed.high_end[k]) }],
+          series: SETS3.map(([s, color]) => ({ name: s.label, color, ...ratioOf(s.high_end[k]) })),
         }))} />
         <figcaption><b>Figure 2. The high end.</b> Actual divided by predicted points for the players the model ranks highest each
-          gameweek, with 95% intervals. Development is calibrated at the top; in 2025-26 the top-ranked players fell about 6.5% short,
-          mostly in goals, concentrated in a few premium players whose output dropped.</figcaption>
+          gameweek, with 95% intervals. All three sets are out of sample; none is training data. Development is close to calibrated
+          at the top but runs slightly short in the top 20 and 40 ({dev.high_end.top20.ratio.toFixed(2)} and {dev.high_end.top40.ratio.toFixed(2)}).
+          Some shortfall is expected, because ranking by the forecast favours players whose forecast happens to be too high. In 2025-26
+          the top-ranked players fell about 6.5% short, mostly in goals, concentrated in a few premium players whose output dropped.
+          2026-27 to date is calibrated overall ({live.high_end.all.ratio.toFixed(2)}) and in the top 20 and 40
+          ({live.high_end.top20.ratio.toFixed(2)}, {live.high_end.top40.ratio.toFixed(2)}); its top 10 is at {live.high_end.top10.ratio.toFixed(2)}, with wide intervals.</figcaption>
       </figure>
+      {seasonRank.length > 0 && <figure className="fig">
+        <RatioChart lo={0.8} hi={1.2} rows={seasonRank.map((s) => ({
+          label: s.season,
+          series: [{ name: SET_NAME[s.set], color: SET_COLOR[s.set], ...ratioOf(s.top20) }],
+        }))} />
+        <figcaption><b>Figure 2b. The top 20, season by season.</b> Actual divided by predicted points for each gameweek's 20
+          highest forecasts, with 95% intervals. Single development seasons range from {devTop20[0].toFixed(2)} to {devTop20[1].toFixed(2)}, so
+          2025-26 ({sealed.high_end.top20.ratio.toFixed(2)}) is within normal season-to-season variation rather than a break from it.</figcaption>
+      </figure>}
       <figure className="fig">
-        <RatioChart lo={0.85} hi={1.15} rows={dev.components.map((c) => ({
-          label: c.name,
-          series: [{ name: dev.label, color: "var(--series-1)", r: c.ratio }, ...(sealed.components.find((s) => s.name === c.name) ? [{ name: sealed.label, color: "var(--series-2)", r: sealed.components.find((s) => s.name === c.name)!.ratio }] : [])],
-        })).concat(sealed.components.filter((c) => !dev.components.some((x) => x.name === c.name)).map((c) => ({ label: c.name, series: [{ name: sealed.label, color: "var(--series-2)", r: c.ratio }] })))} />
+        <RatioChart lo={0.85} hi={1.15} rows={[...new Set(SETS3.flatMap(([s]) => s.components.map((c) => c.name)))].map((name) => ({
+          label: name,
+          series: SETS3.flatMap(([s, color]) => s.components.filter((c) => c.name === name).map((c) => ({ name: s.label, color, r: c.ratio }))),
+        }))} />
         <figcaption><b>Figure 3. Each component, within about 10%.</b> Mean observed divided by mean predicted per start, for each
           scoring mechanism. The largest misses are in 2025-26: goals (6% over-predicted) and goalkeepers' save points (9% over).
+          In 2026-27 so far ({live.starts.toLocaleString()} starts) clean sheets run {pct(Math.abs(liveCs - 1))} {liveCs >= 1 ? "above" : "below"} the forecast.
           Defensive contributions have scored points only since 2025-26.</figcaption>
       </figure>
       <figure className="fig">
         <PitChart hist={dev.pit.hist} color="var(--series-1)" />
         <figcaption><b>Figure 4. Honest uncertainty.</b> For each start, where the actual score fell within its predicted
           distribution (randomised PIT). A flat histogram means the distributions are neither too narrow nor too wide: the central
-          50% held {pct(dev.pit.c50)} of outcomes and the central 80% held {pct(dev.pit.c80)} (2025-26: {pct(sealed.pit.c50)} and {pct(sealed.pit.c80)}).</figcaption>
+          50% held {pct(dev.pit.c50)} of outcomes and the central 80% held {pct(dev.pit.c80)} (2025-26: {pct(sealed.pit.c50)} and {pct(sealed.pit.c80)}; 2026-27 so far: {pct(live.pit.c50)} and {pct(live.pit.c80)}).</figcaption>
       </figure>
 
       <h2 id="ahead">{H("ahead")}Forecasting weeks ahead</h2>
@@ -199,6 +232,7 @@ export default function Paper() {
       <p>A fair comparison needs FPL's projection captured <i>before</i> each deadline. Snapshots began on 11 October 2026, and from
         gameweek 7 every locked forecast is scored against FPL's projection taken at the same moment, and against its last projection
         before the deadline. <a href="#/record" onClick={() => go("record")}>See the live track record.</a></p>
+      {tr?.overall && <TrackSummary t={tr} />}
 
       <h2 id="limits">{H("limits")}Limitations</h2>
       <ul>
@@ -218,6 +252,33 @@ export default function Paper() {
       <p className="note">This is a condensed version. The full Results Report and Mathematical Formulation include the fitted
         coefficients, hyperparameters, feature definitions, every intermediate experiment and the complete audit tables.</p>
     </article>
+  );
+}
+
+/** The live track record so far: the only test left that no design choice has seen. */
+function TrackSummary({ t }: { t: Track }) {
+  const o = t.overall!, f = t.full_overall;
+  const gws = t.gameweeks.map((g) => g.gw);
+  return (
+    <figure className="fig" style={{ overflowX: "auto" }}>
+      <table className="plain">
+        <thead><tr><th>Scored set</th><th>Forecast</th><th className="r">MAE ↓</th><th className="r">Rank correlation ↑</th><th className="r">Actual / predicted</th></tr></thead>
+        <tbody>
+          {([["Starters", o, o.n], ...(f ? [["Every player", f, f.n] as const] : [])] as const).flatMap(([label, x, n]) =>
+            ([["This model", x.model, true], ["FPL, last before deadline", x.fpl_deadline, false]] as const).map(([name, m, ours], i) => (
+              <tr key={label + name} className={ours ? "ours" : ""}>
+                <td>{i === 0 ? <>{label}<div className="faint" style={{ fontSize: 11.5 }}>{n.toLocaleString()} player-fixtures</div></> : ""}</td>
+                <td>{name}</td><td className="r">{m.mae.toFixed(3)}</td><td className="r">{m.rank.toFixed(3)}</td><td className="r">{m.ratio.toFixed(3)}</td>
+              </tr>)))}
+        </tbody>
+      </table>
+      <figcaption><b>Table 3. The live track record so far</b> ({o.gws} gameweeks: {gws.join(", ")}). Every forecast was locked before
+        its deadline and no design choice has seen these results. The model has ranked players better than FPL's projection in
+        both sets. FPL's figure allows for the chance of not playing, so on starters alone it runs low (actual/predicted
+        above 1); the every-player rows are the like-for-like comparison.{f && <> There the model ranks better, but its
+        total runs {pct(f.model.ratio - 1)} low against {pct(f.fpl_deadline.ratio - 1)} for FPL, so FPL has been better calibrated so far.</>} With {o.gws} gameweeks the gameweek-to-gameweek spread
+        is wide (the model's rank correlation ranged from {Math.min(...t.gameweeks.map((g) => g.model.rank)).toFixed(2)} to {Math.max(...t.gameweeks.map((g) => g.model.rank)).toFixed(2)}).</figcaption>
+    </figure>
   );
 }
 
@@ -292,8 +353,8 @@ function WhoPlays({ a, f, H, ahead }: { a: AvailabilityEvidence; f: FullEvidence
   return (
     <>
       <h2 id="plays">{H}Who plays: availability and the full model</h2>
-      <p>For each player and fixture a multinomial model gives three probabilities at the deadline: he starts, he comes off the
-        bench, or he does not play. Its inputs are the same deadline-dated records as the points model: recent starts and
+      <p>For each player and fixture a multinomial model gives three probabilities at the deadline: the player starts, comes off the
+        bench, or does not play. Its inputs are the same deadline-dated records as the points model: recent starts and
         minutes, squad position, price and ownership. Fitted walk-forward like everything else, it lowered log loss against a
         baseline of each player's recent starting share by {pct(Math.min(...gain))}–{pct(Math.max(...gain))} in every season
         from 2019-20 to 2026-27, and its mean predicted share of starts was within {(100 * Math.max(...dev.map((s) => Math.abs(s.pred_start - s.obs_start)))).toFixed(1)} percentage
@@ -308,9 +369,9 @@ function WhoPlays({ a, f, H, ahead }: { a: AvailabilityEvidence; f: FullEvidence
         probabilities too confident beyond one gameweek, so they are recalibrated for each horizon on earlier seasons' out-of-sample forecasts only. After that the
         mean chance of starting still runs slightly high far ahead ({r3(h8.pred_start)} predicted against {r3(h8.obs_start)} observed
         eight gameweeks out).</p>
-      <p><b>The full expectation</b> combines the two models: <i>P</i>(start) × xP if he starts + <i>P</i>(sub) × xP if he comes on.
+      <p><b>The full expectation</b> combines the two models: <i>P</i>(start) × xP if the player starts + <i>P</i>(sub) × xP if they come on.
         Points as a substitute reuse the starters' simulation with the substitute-minutes distribution of the player's position.
-        Scored on every player who played in his previous ten fixtures ({f.rows.toLocaleString()} player-fixtures, {f.seasons[0]} to {f.seasons[f.seasons.length - 1]}),
+        Scored on every player who played in their previous ten fixtures ({f.rows.toLocaleString()} player-fixtures, {f.seasons[0]} to {f.seasons[f.seasons.length - 1]}),
         actual points were {r3(f.overall.ratio)} of predicted (95%: {r3(f.overall.lo ?? NaN)}–{r3(f.overall.hi ?? NaN)}); substitutes
         alone, {r3(f.sub.ratio)} over {f.sub.n.toLocaleString()} appearances.</p>
       <figure className="fig">

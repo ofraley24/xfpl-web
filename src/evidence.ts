@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 export interface Acc { bias: number; rmse: number; mae: number; rank: number; top10: number }
 export interface Ratio { ratio: number; lo: number | null; hi: number | null; n: number }
 export interface EvidenceSet {
-  label: string; starts: number; seasons: string[];
+  label: string; starts: number; seasons: string[]; rounds?: number[];
   accuracy: { model: Acc; pps5: Acc; form5: Acc };
   reliability: { pred: number; obs: number; lo: number; hi: number; n: number }[];
   pit: { hist: number[]; c50: number; c80: number };
   components: { name: string; pred: number; obs: number; ratio: number }[];
   high_end: Record<"top5" | "top10" | "top20" | "top40" | "all", Ratio>;
+  // per season; absent in evidence files written before 2026-12-10
+  by_season?: { season: string; starts: number; all: Ratio; top10: Ratio; top20: Ratio; rank: number; rank_pps5: number }[];
 }
 export interface Decile { pred: number; obs: number; n: number }
 // Availability model (xFPL/analysis/30_availability.py): P(start), P(sub), P(no appearance) at the deadline.
