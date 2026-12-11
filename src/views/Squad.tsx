@@ -190,15 +190,29 @@ function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null;
         {err && <span style={{ color: "var(--bad)" }}>{err}</span>}
       </div>
       {imported ? (
-        <p className="sub" style={{ margin: "8px 0 0", fontSize: 13 }}>
-          <b>{imported.name}</b> ({imported.manager}) · squad as of the GW{imported.gw} deadline · £{fmt(imported.bankFpl)}m in the bank ·
-          team value £{fmt(imported.valueFpl)}m{imported.chip ? ` · ${imported.chip} played` : ""}.
-          {imported.missing.length > 0 && <> Not in this forecast: {names(imported.missing)}.</>}
-          {" "}Transfers you have made since that deadline are private to your FPL account, so make them here too.
-        </p>
+        <>
+          <p className="sub" style={{ margin: "8px 0 0", fontSize: 13 }}>
+            <b>{imported.name}</b> ({imported.manager}) · squad as of the GW{imported.gw} deadline · £{fmt(imported.bankFpl)}m in the bank ·
+            team value £{fmt(imported.valueFpl)}m{imported.chip ? ` · ${imported.chip} played` : ""}.
+            {imported.missing.length > 0 && <> Not in this forecast: {names(imported.missing)}.</>}
+          </p>
+          {imported.gw < d.fc.deadline_gw && (
+            <p className="notice">
+              <b>Made transfers since the GW{imported.gw} deadline? They won't show here yet.</b> FPL keeps transfers private
+              until the next deadline, so re-importing now still gives your GW{imported.gw} squad. Make the same transfers on this
+              page, or click Re-import after the GW{d.fc.deadline_gw} deadline.
+            </p>
+          )}
+        </>
       ) : (
-        <p className="faint" style={{ margin: "8px 0 0", fontSize: 12.5 }}>Your team id is the number in the address of your FPL
-          Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/… The import reads the public team page only.</p>
+        <>
+          <p className="faint" style={{ margin: "8px 0 0", fontSize: 12.5 }}>Your team id is the number in the address of your FPL
+            Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/… The import reads the public team page only.</p>
+          <p className="notice">
+            <b>The import gives your squad as of the last deadline.</b> FPL keeps transfers private until the next deadline,
+            so add any you have made since then on this page.
+          </p>
+        </>
       )}
     </div>
   );

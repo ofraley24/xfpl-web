@@ -272,3 +272,7 @@ main > .grid > .panel:first-child .sub { font-size: 16.5px; line-height: 1.5; }
 .newsbox b { color: var(--text); }
 a.btn { display: inline-block; text-decoration: none; color: var(--text); }
 a.btn.primary { color: var(--accent-ink); }
+
+/* A caveat the reader needs before acting on the numbers next to it (e.g. data as of the last deadline). */
+.notice { font-size: 13px; line-height: 1.45; color: var(--text); background: var(--panel-2); border-left: 3px solid var(--gold); border-radius: 0 8px 8px 0; padding: 9px 12px; margin: 10px 0 0; }
+.notice b { font-weight: 650; }

@@ -67,10 +67,18 @@ export default function Overview() {
               <button key={k} className={aim === k ? "on" : ""} onClick={() => setAim(k)}>{AIM_BUTTON[k]}</button>))}</div>
           </div>
         </div>
+        {field !== "all" && stale && (
+          <p className="notice">
+            <b>EO is from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the deadline,
+            so their transfers and captain choices for GW{gw} can't be seen yet. Players they have just bought or sold, and
+            changes of captain, are not reflected.
+          </p>
+        )}
         <p className="faint" style={{ margin: "8px 0 0", fontSize: 12 }}>
           {field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
-            : <>EO is from gameweek {el!.gw} {fieldName} teams{stale ? ", entered at the last deadline (FPL hides picks until the deadline)" : ""}.</>}{" "}
-          {squad.length ? <>Players in your squad are marked owned.</> : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}
+            : !stale && <>EO is from gameweek {el!.gw} {fieldName} teams.</>}{" "}
+          {squad.length ? <>Players in your squad are marked owned. Transfers made since the last deadline are only included if you added them on <a {...linkTo("squad")}>My squad</a>.</>
+            : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}
         </p>
       </section>
 
