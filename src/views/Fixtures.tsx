@@ -94,7 +94,7 @@ export default function Fixtures() {
           </tbody>
         </table>
       </div>
-      <p className="faint">Upper case = home, lower case = away. A player's clean-sheet chance on Player Props also needs 60+ minutes
+      <p className="faint">Opponents in capitals are home games (ARS), lower case away (ars). A player's clean-sheet chance on Player Props also needs 60+ minutes
         and counts only goals conceded while he is on the pitch, so it differs from the team's full-match figure.</p>
     </div>
   );

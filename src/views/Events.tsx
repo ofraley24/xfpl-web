@@ -61,7 +61,7 @@ export default function Events() {
         <h2>Player Props</h2>
         <p className="sub">Every way of scoring has its own model: goals, assists, clean sheets, defensive contributions, bonus,
           saves and cards. These are the chances each one happens, player by player and fixture by fixture, from the same
-          simulated matches as xP ({XP_LABEL[mode]}).</p>
+          simulated matches as xP ({XP_LABEL[mode]}). Opponents in capitals are home games (ARS), lower case away (ars).</p>
         <div className="row">
           <div className="seg">{d.gws.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setGw(g)}>GW{g}</button>)}</div>
           <div className="seg">{(["ALL", ...POSITIONS] as const).map((x) => <button key={x} className={pos === x ? "on" : ""} onClick={() => setPos(x)}>{x}</button>)}</div>

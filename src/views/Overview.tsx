@@ -78,7 +78,7 @@ export default function Overview() {
           {field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
             : !stale && <>EO is from gameweek {el!.gw} {fieldName} teams.</>}{" "}
           {squad.length ? <>Players in your squad are marked owned. Transfers made since the last deadline are only included if you added them on <a {...linkTo("squad")}>My squad</a>.</>
-            : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}
+            : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}{" "}Opponents in capitals are home games (ARS), lower case away (ars).
         </p>
       </section>
 

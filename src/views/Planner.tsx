@@ -57,7 +57,7 @@ export default function Planner() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>Projections</h2>
-            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off.</p>
+            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off. Opponents in capitals are home games (ARS), lower case away (ars).</p>
           </div>
           <RangePicker />
         </div>
