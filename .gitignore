@@ -3,3 +3,4 @@ dist
 public/data/*.json
 .DS_Store
 .wrangler
+public/share/

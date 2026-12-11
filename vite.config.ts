@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
+import { existsSync, readFileSync } from "node:fs";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -13,8 +14,24 @@ function pages(): Plugin {
     if (!re.test(html)) throw new Error(`pages(): index.html has no <meta ${attr}="${key}">`);
     return html.replace(re, `$1${esc(value)}$2`);
   };
+  // This week's share card (scripts/share-card.mjs -> public/share/gw<NN>.png) is the preview image of the pages people
+  // share before a deadline; without it, every page keeps the static og.png. A new file name each gameweek, so sites
+  // that cache previews by image URL pick up the new card.
+  const card = (() => {
+    try {
+      const gw = JSON.parse(readFileSync("public/data/forecast.json", "utf8")).deadline_gw;
+      const file = `share/gw${String(gw).padStart(2, "0")}.png`;
+      return existsSync(`public/${file}`) ? { url: `${SITE}/${file}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` } : null;
+    } catch { return null; }
+  })();
+  const CARD_PAGES = new Set(["overview", "planner", "events"]);
   const render = (html: string, r: RouteMeta) => {
     const url = SITE + r.path;
+    if (card && CARD_PAGES.has(r.key)) {
+      html = setMeta(html, "property", "og:image", card.url);
+      html = setMeta(html, "property", "og:image:alt", card.alt);
+      html = setMeta(html, "name", "twitter:image", card.url);
+    }
     html = html.replace(/<title>[^<]*<\/title>/, `<title>${esc(r.title)}</title>`);
     html = html.replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${url}$2`);
     html = setMeta(html, "name", "description", r.description);
