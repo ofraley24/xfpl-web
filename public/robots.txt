@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://quantitative-fpl.pages.dev/sitemap.xml
+Sitemap: https://quantfpl.com/sitemap.xml

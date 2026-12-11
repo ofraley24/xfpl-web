@@ -110,7 +110,7 @@ td.h { text-align: right; font-variant-numeric: tabular-nums; color: #b7791f; wi
   <div class="col"><h2>Captain shortlist</h2><table><tr><th>Player · opponent</th><th>xP</th><th>10+ pts</th></tr>${captains.map(row).join("")}</table></div>
   <div class="col"><h2>Differentials (under 10% owned)</h2><table><tr><th>Player</th><th>xP</th><th>10+ pts</th></tr>${diffs.map(drow).join("")}</table></div>
 </div>
-<div class="foot"><span>${esc(record)}</span><b>quantitative-fpl.pages.dev</b></div>
+<div class="foot"><span>${esc(record)}</span><b>quantfpl.com</b></div>
 </body></html>`;
 
 // --- render --------------------------------------------------------------------------------------------------------

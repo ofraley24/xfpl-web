@@ -1,6 +1,6 @@
 // One entry per page: its URL, and the title/description search engines and link previews see.
 // Used by the app (document.title, links) and by vite.config.ts, which writes a static <path>.html per page at build time.
-export const SITE = "https://quantitative-fpl.pages.dev";
+export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
 export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "paper" | "record";
