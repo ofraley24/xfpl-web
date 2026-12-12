@@ -31,6 +31,23 @@
     <script type="application/ld+json">
       {"@context":"https://schema.org","@type":"WebSite","name":"Quantitative FPL","alternateName":"QuantFPL","url":"https://quantfpl.com/"}
     </script>
+    <!-- Cloudflare Web Analytics (site created 2026-12-12, no auto-install). Not loaded off quantfpl.com (dev, preview
+         URLs) or in a browser that has visited /?notrack once (the owner's own visits); /?track undoes it. -->
+    <script>
+      (function () {
+        try {
+          var q = location.search;
+          if (/[?&]notrack(=|&|$)/.test(q)) localStorage.setItem("qfpl_notrack", "1");
+          if (/[?&]track(=|&|$)/.test(q)) localStorage.removeItem("qfpl_notrack");
+          if (location.hostname !== "quantfpl.com" || localStorage.getItem("qfpl_notrack") === "1") return;
+        } catch (e) {}
+        var s = document.createElement("script");
+        s.defer = true;
+        s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+        s.setAttribute("data-cf-beacon", '{"token": "8aa5ddef55814084a6dc5503165567a5"}');
+        document.head.appendChild(s);
+      })();
+    </script>
   </head>
   <body>
     <!-- Static summary for readers that don't run JavaScript (link unfurlers, AI readers); React replaces it on mount. -->
