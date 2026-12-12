@@ -8,6 +8,7 @@
     "dev": "npm run sync-data && vite",
     "build": "npm run sync-data && npm run share-card && tsc --noEmit && vite build",
     "share-card": "node scripts/share-card.mjs",
+    "reddit-card": "node scripts/reddit-card.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "deploy": "node scripts/deploy.mjs"
