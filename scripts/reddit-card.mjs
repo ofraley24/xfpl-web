@@ -1,6 +1,6 @@
 // Tall prediction card for Reddit/X/Discord (1200 px wide, rendered at 2x): the model's top 10 for the next deadline and
 // 5 under-the-radar picks (under 10% owned among the top 10k managers), each with its full points distribution, plus the site link.
-// Written to public/share/gw<NN>-card.png (git-ignored). Run by hand: `npm run reddit-card` (add --open to view it).
+// Written to public/share/gw<NN>-card.png, plus -1-top10 and -2-radar halves for X/Bluesky (git-ignored). Run by hand: `npm run reddit-card` (add --open to view it).
 import { readFileSync, writeFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -92,7 +92,7 @@ const row = (r, i, diff) => `<tr>
   <td class="b">${pct(r.blank)}</td></tr>`;
 const head = (first) => `<tr><th></th><th class="l">${first}</th><th>Owned</th><th>xP</th><th class="dh">Points distribution${axis}</th><th>10+</th><th>≤2</th></tr>`;
 
-const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><style>
+const STYLE = `<style>
 @font-face { font-family: "Newsreader"; src: url("${font("newsreader/files/newsreader-latin-opsz-normal.woff2")}") format("woff2"); font-weight: 200 800; }
 @font-face { font-family: "Newsreader"; src: url("${font("newsreader/files/newsreader-latin-opsz-italic.woff2")}") format("woff2"); font-weight: 200 800; font-style: italic; }
 @font-face { font-family: "Inter"; src: url("${font("inter/files/inter-latin-wght-normal.woff2")}") format("woff2"); font-weight: 100 900; }
@@ -126,37 +126,59 @@ td.b { text-align: right; color: #8a8378; width: 52px; }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 32px; border-top: 1px solid #cfc8bb; margin-top: 18px; padding-top: 16px; font-size: 16px; color: #5d5850; line-height: 1.45; }
 .foot b { color: #1a1714; font-weight: 600; }
 .url { font-family: "Newsreader", serif; font-size: 30px; font-weight: 600; color: #0b6e4f; white-space: nowrap; }
-</style></head><body>
+</style>`;
+
+// Three images: the whole card (Reddit), and the two halves for X/Bluesky, where tall images are cropped in the timeline.
+const KEY_BASE = `<b>xP</b> expected points · bars: chance of each score from −2 to 20+, <i>amber = 10+</i> (haul) ·
+<b>10+</b> chance of a haul · <b>≤2</b> chance of a blank · red tag: FPL chance of playing`;
+const KEY_RADAR = ` · top 10k: ownership among the top 10,000 managers at last gameweek's deadline · likely starters: at least a 75% chance of starting`;
+const TOP = `<table>${head("Player")}${top.map((r, i) => row(r, i, false)).join("")}</table>`;
+const RADAR = `<table>${head("Player")}${diffs.map((r, i) => row(r, i, true)).join("")}</table>`;
+const RADAR_H2 = "5 under the radar · best haul odds, under 10% owned in the top 10k, likely starters";
+const parts = {
+  "": { h1: "Not just xP: the whole distribution",
+        sub: `A statistical model gives every player a full probability distribution for the gameweek, not a single number.
+The same xP can hide a steady 4-pointer or a boom-or-bust haul merchant.`,
+        body: `<h2>Top 10 by expected points</h2>${TOP}<h2>${RADAR_H2}</h2>${RADAR}`, key: KEY_BASE + KEY_RADAR },
+  "-1-top10": { h1: "Top 10 by expected points",
+        sub: `Every player gets a full probability distribution for the gameweek, not a single number.
+The same xP can hide a steady 4-pointer or a boom-or-bust haul merchant.`,
+        body: TOP, key: KEY_BASE },
+  "-2-radar": { h1: "5 under the radar",
+        sub: `Few of the top 10,000 managers own them (under 10%), the model makes them likely starters (75%+),
+and they have the best chance of a 10+ point haul.`,
+        body: RADAR, key: KEY_BASE + KEY_RADAR },
+};
+const page = ({ h1, sub, body, key }) => `<!doctype html><html lang="en"><head><meta charset="UTF-8" />${STYLE}</head><body>
 <div class="top"><div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div><div class="word">Quantitative <i>FPL</i></div></div>
-<h1>Not just xP: the whole distribution</h1>
-<p class="sub">A statistical model gives every player a full probability distribution for the gameweek, not a single number.
-The same xP can hide a steady 4-pointer or a boom-or-bust haul merchant.</p>
-<h2>Top 10 by expected points</h2>
-<table>${head("Player")}${top.map((r, i) => row(r, i, false)).join("")}</table>
-<h2>5 under the radar · best haul odds, under 10% owned in the top 10k, likely starters</h2>
-<table>${head("Player")}${diffs.map((r, i) => row(r, i, true)).join("")}</table>
-<div class="key"><b>xP</b> expected points · bars: chance of each score from −2 to 20+, <i>amber = 10+</i> (haul) ·
-<b>10+</b> chance of a haul · <b>≤2</b> chance of a blank · red tag: FPL chance of playing · top 10k: ownership among the top 10,000 managers at last gameweek's deadline · likely starters: at least a 75% chance of starting.</div>
+<h1>${h1}</h1><p class="sub">${sub}</p>
+${body}
+<div class="key">${key}.</div>
 <div class="foot"><span>Free · every player, every fixture, full distributions · updated before each deadline</span><span class="url">quantfpl.com</span></div>
 <script>document.body.dataset.h = Math.ceil(document.documentElement.scrollHeight);</script>
 </body></html>`;
 
-// --- render: measure the page height, then screenshot at 2x ---------------------------------------------------------
+// --- render: measure each page's height, then screenshot at 2x ------------------------------------------------------
 mkdirSync(resolve("public/share"), { recursive: true });
 const tmp = mkdtempSync(join(tmpdir(), "xfpl-card-"));
-const page = join(tmp, "card.html");
-writeFileSync(page, html);
 const run = (args) => execFileSync(browser, ["--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
   "--allow-file-access-from-files", `--user-data-dir=${join(tmp, "profile")}`, "--virtual-time-budget=3000", ...args],
   { encoding: "utf8", timeout: 60000, stdio: ["ignore", "pipe", "ignore"] });
+const written = [];
 try {
-  const dom = run(["--window-size=1200,800", "--dump-dom", pathToFileURL(page).href]);
-  const height = Number(/data-h="(\d+)"/.exec(dom)?.[1]) + 24 || 1800;
-  run(["--force-device-scale-factor=2", `--window-size=1200,${height}`, `--screenshot=${out}`, pathToFileURL(page).href]);
-  for (let i = 0; i < 30 && !existsSync(out); i++) execFileSync(process.execPath, ["-e", "setTimeout(()=>{},500)"]);
+  for (const [suffix, part] of Object.entries(parts)) {
+    const file = out.replace(/\.png$/, `${suffix}.png`);
+    const html = join(tmp, `card${suffix}.html`);
+    writeFileSync(html, page(part));
+    const dom = run(["--window-size=1200,800", "--dump-dom", pathToFileURL(html).href]);
+    const height = Number(/data-h="(\d+)"/.exec(dom)?.[1]) + 24 || 1800;
+    run(["--force-device-scale-factor=2", `--window-size=1200,${height}`, `--screenshot=${file}`, pathToFileURL(html).href]);
+    for (let i = 0; i < 30 && !existsSync(file); i++) execFileSync(process.execPath, ["-e", "setTimeout(()=>{},500)"]);
+    if (!existsSync(file)) die(`browser wrote no screenshot for ${file}`);
+    written.push(file);
+  }
 } finally {
   try { rmSync(tmp, { recursive: true, force: true }); } catch {}
 }
-if (!existsSync(out)) die("browser wrote no screenshot");
-console.log(`reddit-card: GW${gw} -> ${out}`);
+for (const f of written) console.log(`reddit-card: GW${gw} -> ${f}`);
 if (process.argv.includes("--open") && process.platform === "win32") spawn("cmd", ["/c", "start", "", out], { detached: true });
