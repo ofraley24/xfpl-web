@@ -18,7 +18,15 @@ if (!files.length) {
   console.warn("sync-data: no forecast files found");
   process.exit(0);
 }
-const latest = files[files.length - 1];
+let latest = files[files.length - 1];
+// Between forecasts, xFPL/analysis/37_flags_refresh.py re-applies newer FPL flags to the same deadline's forecast:
+// flags_<season>_gw<NN>_<snapshot>.json. Use the newest one for this forecast's deadline, if newer than the forecast.
+const m = /^forecast_(.+_gw\d+)_(\d{8}T\d{6}Z)\.json$/.exec(latest);
+if (m) {
+  const flags = readdirSync(src).filter((f) => f.startsWith(`flags_${m[1]}_`) && f.endsWith(".json")).sort();
+  const newest = flags[flags.length - 1];
+  if (newest && newest.slice(-21, -5) > m[2]) latest = newest;
+}
 copyFileSync(join(src, latest), join(dst, "forecast.json"));
 console.log(`sync-data: ${latest} -> public/data/forecast.json`);
 
