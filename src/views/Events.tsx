@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { fixtureKey, POSITIONS, useApp, useStored, XP_LABEL } from "../data";
 import type { Player, Pos, Probs } from "../types";
-import { PlayerName, PosChip, StatusChip, TeamShort, tint } from "../ui";
+import { Notes, PlayerName, PosChip, StatusChip, TeamShort, tint } from "../ui";
 
 type Key = keyof Probs;
 const COLS: { k: Key; label: string; title: string; only?: Pos[]; not?: Pos[] }[] = [
@@ -59,9 +59,7 @@ export default function Events() {
     <div className="grid">
       <div className="panel">
         <h2>Player Props</h2>
-        <p className="sub">Every way of scoring has its own model: goals, assists, clean sheets, defensive contributions, bonus,
-          saves and cards. These are the chances each one happens, player by player and fixture by fixture, from the same
-          simulated matches as xP ({XP_LABEL[mode]}). Opponents in capitals are home games (ARS), lower case away (ars).</p>
+        <p className="sub">The chance of each scoring event, player by player and fixture by fixture.</p>
         <div className="row">
           <div className="seg">{d.gws.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setGw(g)}>GW{g}</button>)}</div>
           <div className="seg">{(["ALL", ...POSITIONS] as const).map((x) => <button key={x} className={pos === x ? "on" : ""} onClick={() => setPos(x)}>{x}</button>)}</div>
@@ -121,10 +119,15 @@ export default function Events() {
         </table>
       </div>
       {sorted.length > limit && <div className="row" style={{ justifyContent: "center" }}><button className="btn" onClick={() => setLimit((l) => l + 50)}>Show more ({sorted.length - limit} left)</button></div>}
-      <p className="faint" style={{ fontSize: 12.5 }}>{mode === "full"
-        ? "Full model: each chance mixes a start, a substitute appearance and no appearance, so rotation risk lowers it."
-        : "If starting: each chance assumes the player starts. Switch to the full model to include rotation risk."}
-        {" "}Double gameweeks show the chance of at least once across both fixtures.</p>
+      <Notes>
+        <li>Every way of scoring has its own model: goals, assists, clean sheets, defensive contributions, bonus, saves and cards,
+          from the same simulated matches as xP ({XP_LABEL[mode]}).</li>
+        <li>{mode === "full"
+          ? "Full model: each chance mixes a start, a substitute appearance and no appearance, so rotation risk lowers it."
+          : "If starting: each chance assumes the player starts. Switch to the full model to include rotation risk."}</li>
+        <li>Double gameweeks show the chance of at least once across both fixtures.</li>
+        <li>Opponents in capitals are home games (ARS), lower case away (ars).</li>
+      </Notes>
     </div>
   );
 }

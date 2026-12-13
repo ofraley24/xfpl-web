@@ -1,5 +1,5 @@
 import { Tooltip } from "./Tooltip";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { fmt, useApp } from "./data";
 import type { Player, Pos } from "./types";
 
@@ -184,4 +184,26 @@ export function placeLabels<T>(items: T[], pos: (t: T) => { x: number; y: number
     out.push({ item: it, x: right ? p.x + 6 : p.x - 8, y: p.y - 8, anchor: right ? "start" : "end" });
   }
   return out;
+}
+
+/** Caveats and reading conventions, printed as numbered notes at the foot of a page so the numbers come first. */
+export function Notes({ children }: { children: ReactNode }) {
+  return <aside className="notes" id="page-notes"><div className="notes-h">Notes</div><ol>{children}</ol></aside>;
+}
+/** A small superscript reference to the page's notes; scrolls there (hash links would change the route). */
+export function NoteRef({ n, label }: { n: number; label?: string }) {
+  return (
+    <button type="button" className="noteref" title="See the notes at the foot of the page"
+      onClick={() => document.getElementById("page-notes")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
+      {label ? <>{label} </> : null}<sup>{n}</sup>
+    </button>
+  );
+}
+
+/** The Understat stand-in, as a page note (it used to sit in the sidebar on every page). */
+export function StandinNote() {
+  const { d } = useApp();
+  const s = d.fc.understat_standin;
+  if (!s) return null;
+  return <li>Understat is offline: shot and xG inputs for {gwList(s.rounds)} come from Opta data (FPL-Core-Insights), rescaled to Understat's level.</li>;
 }

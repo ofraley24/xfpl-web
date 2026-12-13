@@ -5,7 +5,7 @@ import { useJson } from "../evidence";
 import { atLeast } from "../prob";
 import { AIM_BUTTON, ClsChip, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, signed, TEMPLATE_EO, type Aim, type Field, type Row } from "../strategy";
 import type { Player, Pmf } from "../types";
-import { PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
+import { NoteRef, Notes, StandinNote, PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
 
 const DIFF_EO = 0.1;   // a differential: owned (effectively) by under 10% of the field
@@ -51,8 +51,7 @@ export default function Overview() {
       <header>
         <div className="kicker">Gameweek {gw} · deadline {deadline.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</div>
         <h1>Forecasting points distributions to personalise your strategy.</h1>
-        <p className="lede">Every player's full range of outcomes, not just the average, scored against the managers you are competing with.
-          Tell us your situation and the picks follow. <a {...linkTo("paper")}>How the model works</a>.</p>
+        <p className="lede">Every player's full range of outcomes, scored against the managers you are competing with.</p>
       </header>
 
       <section className="panel">
@@ -67,19 +66,7 @@ export default function Overview() {
               <button key={k} className={aim === k ? "on" : ""} onClick={() => setAim(k)}>{AIM_BUTTON[k]}</button>))}</div>
           </div>
         </div>
-        {field !== "all" && stale && (
-          <p className="notice">
-            <b>EO is from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the deadline,
-            so their transfers and captain choices for GW{gw} can't be seen yet. Players they have just bought or sold, and
-            changes of captain, are not reflected.
-          </p>
-        )}
-        <p className="faint" style={{ margin: "8px 0 0", fontSize: 12 }}>
-          {field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
-            : !stale && <>EO is from gameweek {el!.gw} {fieldName} teams.</>}{" "}
-          {squad.length ? <>Players in your squad are marked owned. Transfers made since the last deadline are only included if you added them on <a {...linkTo("squad")}>My squad</a>.</>
-            : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}{" "}Opponents in capitals are home games (ARS), lower case away (ars).
-        </p>
+        {field !== "all" && stale && <p className="faint" style={{ margin: "6px 0 0", fontSize: 12 }}>EO from the {fieldName}'s GW{el!.gw} teams <NoteRef n={1} /></p>}
       </section>
 
       <section className="two">
@@ -133,6 +120,18 @@ export default function Overview() {
       </section>
 
       <SameXp starters={pool.map((r) => r.p)} gw={gw} />
+      <Notes>
+        <li>{field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
+          : stale ? <><b>EO is from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the deadline,
+            so their transfers and captain choices for GW{gw} can't be seen yet. Players they have just bought or sold, and changes of
+            captain, are not reflected.</>
+          : <>EO is from gameweek {el!.gw} {fieldName} teams.</>}</li>
+        <li>{squad.length ? <>Players in your squad are marked owned. Transfers made since the last deadline are only included if you added them on <a {...linkTo("squad")}>My squad</a>.</>
+          : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}</li>
+        <li>xP is {XP_LABEL[mode]}. <a {...linkTo("paper")}>How the model works</a>.</li>
+        <li>Opponents in capitals are home games (ARS), lower case away (ars).</li>
+        <StandinNote />
+      </Notes>
     </div>
   );
 }

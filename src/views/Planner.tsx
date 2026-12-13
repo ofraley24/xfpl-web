@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { fixtureKey, fixturesIn, fmt, pct, POSITIONS, useApp, useStored, XP_LABEL } from "../data";
 import type { Player, Pos } from "../types";
-import { heat, PlayerName, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
+import { heat, Notes, StandinNote, PlayerName, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
 
 type SortKey = "xp" | "value" | "price" | "own" | "haul" | "perfx" | `gw${number}`;
 
@@ -57,7 +57,7 @@ export default function Planner() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>Projections</h2>
-            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off. Opponents in capitals are home games (ARS), lower case away (ars).</p>
+            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off.</p>
           </div>
           <RangePicker />
         </div>
@@ -131,6 +131,11 @@ export default function Planner() {
           <button className="btn" onClick={() => setLimit((l) => l + 60)}>Show more ({sorted.length - limit} left)</button>
         </div>
       )}
+      <Notes>
+        <li>xP is {mode === "start" ? "given a start" : "the full model, weighted by the chance he starts or comes on"}. Sums over gameweeks have no intervals: short-range intervals did not prove calibrated in the backtest.</li>
+        <li>Opponents in capitals are home games (ARS), lower case away (ars).</li>
+        <StandinNote />
+      </Notes>
     </div>
   );
 }

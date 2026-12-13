@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { fmt, pct, useApp, useStored } from "../data";
-import { RangePicker, tint } from "../ui";
+import { Notes, RangePicker, tint } from "../ui";
 
 type Mode = "attack" | "defence" | "overall";
 
@@ -40,7 +40,7 @@ export default function Fixtures() {
           <div>
             <h2>Fixture ticker</h2>
             <p className="sub">
-              Team strength from the model's attack/defence ratings, frozen at the deadline. {mode === "attack" && "Expected goals scored."}
+              Team strength from the model's ratings, frozen at the deadline. {mode === "attack" && "Expected goals scored."}
               {mode === "defence" && "Chance of conceding nothing in the full match, from the same model as the players' clean sheets."}
               {mode === "overall" && "Expected goal difference."} Teams sorted by the range total.
             </p>
@@ -94,8 +94,11 @@ export default function Fixtures() {
           </tbody>
         </table>
       </div>
-      <p className="faint">Opponents in capitals are home games (ARS), lower case away (ars). A player's clean-sheet chance on Player Props also needs 60+ minutes
-        and counts only goals conceded while he is on the pitch, so it differs from the team's full-match figure.</p>
+      <Notes>
+        <li>Opponents in capitals are home games (ARS), lower case away (ars).</li>
+        <li>A player's clean-sheet chance on Player Props also needs 60+ minutes and counts only goals conceded while he is on the
+          pitch, so it differs from the team's full-match figure.</li>
+      </Notes>
     </div>
   );
 }

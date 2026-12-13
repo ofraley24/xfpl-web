@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
 import type { XpMode } from "./types";
 import type { Forecast } from "./types";
-import { gwList } from "./ui";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
 import Events from "./views/Events";
@@ -177,24 +176,13 @@ function Loaded({ d: d0 }: { d: Derived }) {
             {fullAvailable && (
               <div>
                 <div className="nav-label" style={{ margin: "0 0 4px" }}>xP shown</div>
-                <div className="seg" title="Which expected points every page shows">
-                  <button className={mode === "start" ? "on" : ""} onClick={() => setMode("start")}>If he starts</button>
-                  <button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")}>Full model</button>
+                <div className="seg">
+                  <button className={mode === "start" ? "on" : ""} onClick={() => setMode("start")} title="Expected FPL points if the player starts">If he starts</button>
+                  <button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")} title="Expected FPL points weighted by the chance he starts or comes on; FPL's injury flags applied as a rule of thumb">Full model</button>
                 </div>
               </div>
             )}
-            <div className="faint" style={{ fontSize: 11.5, lineHeight: 1.4 }}>
-              {mode === "start"
-                ? <>xP = expected FPL points <b>if the player starts</b>.</>
-                : <>xP = expected FPL points <b>weighted by the chance he starts or comes on</b>; FPL's injury flags are applied as a rule of thumb.</>}{" "}
-              <a {...linkTo("paper")}>How it's built</a>
-            </div>
-            {d.fc.understat_standin && (
-              <div className="faint" style={{ fontSize: 11.5, lineHeight: 1.4 }} title={d.fc.understat_standin.note}>
-                Understat is offline: shot and xG inputs for {gwList(d.fc.understat_standin.rounds)} come from Opta
-                data (FPL-Core-Insights), rescaled to Understat's level.
-              </div>
-            )}
+            <a className="side-link" {...linkTo("paper")}>How it's built →</a>
             <div className="seg" title="Theme">
               {(["auto", "light", "dark"] as const).map((t) => (
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>

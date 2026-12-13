@@ -8,7 +8,7 @@ import { planTransfers, type Plan, type PlanAim } from "../planner";
 import { bestLineup, squadProblems, type GwLineup } from "../squad";
 import { FIELD_BUTTON, FIELD_LABEL, type Field } from "../strategy";
 import type { Player } from "../types";
-import { PlayerName, PlayerSearch, PmfBars, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
+import { NoteRef, Notes, PlayerName, PlayerSearch, PmfBars, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
 
 export default function Squad() {
@@ -37,8 +37,7 @@ export default function Squad() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>My squad</h2>
-            <p className="sub">Import your FPL team or build one, then plan the week: the best transfers over your horizon (and whether a hit
-              pays), who to captain, and when to play your chips. Each gameweek the best XI and captain are picked automatically.</p>
+            <p className="sub">Transfers, captain and chips for your squad.</p>
           </div>
           <RangePicker />
         </div>
@@ -107,6 +106,14 @@ export default function Squad() {
       {full && problems.length === 0 && <TransferPlanner squad={squad} />}
       {full && <CaptainPanel lineup={lineups[0]} />}
       {full && <ChipPlanner lineups={lineups} />}
+      <Notes>
+        <li><b>Imports give your squad as of the last deadline{imported ? ` (GW${imported.gw})` : ""}.</b> FPL keeps transfers private until
+          the next deadline, so re-importing before then gives the same squad. Make any transfers you have done since on this page,
+          or re-import after the GW{d.fc.deadline_gw} deadline.</li>
+        <li>Your team id is the number in the address of your FPL Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/…
+          The import reads the public team page only and never asks for your password.</li>
+        <li>Each gameweek the best XI and captain are picked automatically from your squad's xP.</li>
+      </Notes>
     </div>
   );
 }
@@ -196,22 +203,11 @@ function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null;
             team value £{fmt(imported.valueFpl)}m{imported.chip ? ` · ${imported.chip} played` : ""}.
             {imported.missing.length > 0 && <> Not in this forecast: {names(imported.missing)}.</>}
           </p>
-          {imported.gw < d.fc.deadline_gw && (
-            <p className="notice">
-              <b>Made transfers since the GW{imported.gw} deadline? They won't show here yet.</b> FPL keeps transfers private
-              until the next deadline, so re-importing now still gives your GW{imported.gw} squad. Make the same transfers on this
-              page, or click Re-import after the GW{d.fc.deadline_gw} deadline.
-            </p>
-          )}
+          {imported.gw < d.fc.deadline_gw && <p className="faint" style={{ margin: "4px 0 0", fontSize: 12 }}>Transfers since the GW{imported.gw} deadline aren't included <NoteRef n={1} /></p>}
         </>
       ) : (
         <>
-          <p className="faint" style={{ margin: "8px 0 0", fontSize: 12.5 }}>Your team id is the number in the address of your FPL
-            Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/… The import reads the public team page only.</p>
-          <p className="notice">
-            <b>The import gives your squad as of the last deadline.</b> FPL keeps transfers private until the next deadline,
-            so add any you have made since then on this page.
-          </p>
+          <p className="faint" style={{ margin: "8px 0 0", fontSize: 12 }}>The number in your FPL Points page address · squad as of the last deadline <NoteRef n={1} /></p>
         </>
       )}
     </div>

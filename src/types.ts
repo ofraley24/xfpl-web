@@ -105,6 +105,8 @@ export interface Forecast {
   gates: { name: string; pass: boolean; detail: string }[];
   /** Matches whose Understat inputs came from FPL-Core-Insights while Understat was offline (null otherwise). */
   understat_standin?: Standin | null;
+  /** schema 5+ (2026-12-13): team balance and the flags refresh (xFPL/analysis/37_flags_refresh.py) */
+  availability?: { balanced: boolean; sub_target: number; flags_snapshot_utc: string; flags_refresh?: { base_snapshot_utc: string; changed_players: number; generated_utc: string } };
   teams: Team[];
   fixtures: Fixture[];
   players: Player[];

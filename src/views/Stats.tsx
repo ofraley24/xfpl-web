@@ -7,7 +7,7 @@ import {
 } from "../stats";
 import type { Pos } from "../types";
 import Figures from "./Figures";
-import { gwList, placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
+import { gwList, Notes, placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
 
 type Sub = "figures" | "players" | "teams" | "explorer";
 const SUBS: Sub[] = ["figures", "players", "teams", "explorer"];
@@ -27,15 +27,7 @@ export default function Stats() {
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>Stats sheet</h2>
-            <p className="sub">What has actually happened this season, through GW{doc.through_gw}: FPL's numbers, Understat's shot data and the
-              model's team ratings. <b>Figures</b> is a short illustrated report, each figure on the players who lead on what it plots; the tables cover
-              everyone. Click a player for a shot map and percentiles.</p>
-            {doc.understat_standin && (
-              <p className="sub faint" style={{ fontSize: 12 }}>
-                Understat is offline, so {gwList(doc.understat_standin.rounds)} use Opta shot data (FPL-Core-Insights) rescaled to
-                Understat's xG level. xGChain and xGBuildup cover Understat's matches only, and deep completions are pro-rated.
-              </p>
-            )}
+            <p className="sub">What has actually happened this season, through GW{doc.through_gw}. Click a player for a shot map and percentiles.</p>
           </div>
           <div className="row">
             <div className="seg">{SUBS.map((k) => <button key={k} className={sub === k ? "on" : ""} onClick={() => setSub(k)}>{k}</button>)}</div>
@@ -48,6 +40,12 @@ export default function Stats() {
       {sub === "teams" && <TeamsTable doc={doc} w={w} />}
       {sub === "explorer" && <Explorer doc={doc} w={w} open={setCard} />}
       {card !== null && <StatsCard doc={doc} w={w} id={card} onClose={() => setCard(null)} />}
+      <Notes>
+        <li>Sources: FPL's numbers, Understat's shot data and the model's team ratings. <b>Figures</b> is a short illustrated report,
+          each figure on the players who lead on what it plots; the tables cover everyone.</li>
+        {doc.understat_standin && <li>Understat is offline, so {gwList(doc.understat_standin.rounds)} use Opta shot data (FPL-Core-Insights)
+          rescaled to Understat's xG level. xGChain and xGBuildup cover Understat's matches only, and deep completions are pro-rated.</li>}
+      </Notes>
     </div>
   );
 }
