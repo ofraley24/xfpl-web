@@ -1,7 +1,6 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
-import { createHash } from "node:crypto";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -24,8 +23,9 @@ function pages(): Plugin {
       const gw = JSON.parse(readFileSync("public/data/forecast.json", "utf8")).deadline_gw;
       const file = `share/gw${String(gw).padStart(2, "0")}.png`;
       if (!existsSync(`public/${file}`)) return null;
-      const v = createHash("sha1").update(readFileSync(`public/${file}`)).digest("hex").slice(0, 8);
-      return { url: `${SITE}/${file}?v=${v}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` };
+      let v = 2166136261;                                   // FNV-1a over the PNG's bytes
+      for (const b of readFileSync(`public/${file}`)) v = Math.imul(v ^ b, 16777619) >>> 0;
+      return { url: `${SITE}/${file}?v=${v.toString(36)}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` };
     } catch { return null; }
   })();
   const CARD_PAGES = new Set(["overview", "planner", "events"]);
