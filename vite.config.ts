@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -16,12 +17,15 @@ function pages(): Plugin {
   };
   // This week's share card (scripts/share-card.mjs -> public/share/gw<NN>.png) is the preview image of the pages people
   // share before a deadline; without it, every page keeps the static og.png. A new file name each gameweek, so sites
-  // that cache previews by image URL pick up the new card.
+  // that cache previews by image URL pick up the new card; a content hash in the query does the same when the card's
+  // design changes mid-gameweek.
   const card = (() => {
     try {
       const gw = JSON.parse(readFileSync("public/data/forecast.json", "utf8")).deadline_gw;
       const file = `share/gw${String(gw).padStart(2, "0")}.png`;
-      return existsSync(`public/${file}`) ? { url: `${SITE}/${file}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` } : null;
+      if (!existsSync(`public/${file}`)) return null;
+      const v = createHash("sha1").update(readFileSync(`public/${file}`)).digest("hex").slice(0, 8);
+      return { url: `${SITE}/${file}?v=${v}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` };
     } catch { return null; }
   })();
   const CARD_PAGES = new Set(["overview", "planner", "events"]);
