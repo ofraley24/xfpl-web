@@ -80,37 +80,42 @@ const row = (r) => `<tr><td class="n">${esc(r.name)} <span>${esc(r.team)} · ${e
 const drow = (r) => `<tr><td class="n">${esc(r.name)} <span>${esc(r.team)} · ${r.own.toFixed(1)}% owned</span></td>`
   + `<td class="x">${r.xp.toFixed(1)}</td><td class="h">${pct(r.p10)}</td></tr>`;
 
+// Print-edition palette (src/styles.css, light): newsprint, ink, one vermilion accent.
+const INK = "#1c1915", MUTE = "#5a5246", FAINT = "#877d6d", RULE = "#d8d0bd", ACCENT = "#b3361c";
 const html = `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><style>
 @font-face { font-family: "Newsreader"; src: url("${font("newsreader/files/newsreader-latin-opsz-normal.woff2")}") format("woff2"); font-weight: 200 800; }
 @font-face { font-family: "Newsreader"; src: url("${font("newsreader/files/newsreader-latin-opsz-italic.woff2")}") format("woff2"); font-weight: 200 800; font-style: italic; }
-@font-face { font-family: "Inter"; src: url("${font("inter/files/inter-latin-wght-normal.woff2")}") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Libre Franklin"; src: url("${font("libre-franklin/files/libre-franklin-latin-wght-normal.woff2")}") format("woff2"); font-weight: 100 900; }
 html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
-body { background: #f7f5f0; color: #1a1714; font-family: "Inter", sans-serif; box-sizing: border-box; padding: 44px 64px; display: flex; flex-direction: column; }
-.top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #cfc8bb; padding-bottom: 16px; }
-.kicker { font-size: 19px; letter-spacing: .14em; text-transform: uppercase; color: #0b6e4f; font-weight: 600; }
-.word { font-family: "Newsreader", serif; font-size: 34px; font-weight: 500; letter-spacing: -.01em; }
-.word i { color: #0b6e4f; font-weight: 400; }
-h1 { font-family: "Newsreader", serif; font-weight: 500; font-size: 52px; margin: 18px 0 14px; letter-spacing: -.02em; }
-.cols { display: flex; gap: 48px; flex: 1; }
-.col { flex: 1; }
-h2 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; color: #5d5850; font-weight: 600; margin: 0 0 6px; }
+body { background: #f4f0e6; color: ${INK}; font-family: "Libre Franklin", sans-serif; box-sizing: border-box; padding: 36px 60px 30px; display: flex; flex-direction: column; }
+.mast { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px double ${INK}; padding-bottom: 10px; }
+.word { font-family: "Newsreader", serif; font-size: 34px; font-weight: 600; letter-spacing: -.02em; font-variation-settings: "opsz" 72; line-height: 1; }
+.word i { color: ${ACCENT}; font-weight: 500; }
+.kicker { text-transform: uppercase; letter-spacing: .09em; font-size: 15px; font-weight: 650; color: ${ACCENT}; }
+h1 { font-family: "Newsreader", serif; font-weight: 500; font-size: 50px; margin: 16px 0 14px; letter-spacing: -.01em; font-variation-settings: "opsz" 72; line-height: 1.05; }
+.cols { display: flex; gap: 44px; flex: 1; }
+.col { flex: 1; border-top: 2px solid ${INK}; padding-top: 8px; }
+h2 { font-family: "Newsreader", serif; font-weight: 550; font-size: 22px; margin: 0 0 4px; }
+h2 small { font-family: "Libre Franklin", sans-serif; text-transform: uppercase; letter-spacing: .07em; font-size: 11px; font-weight: 600; color: ${MUTE}; margin-left: 8px; }
 table { width: 100%; border-collapse: collapse; }
-th { font-size: 13px; color: #8a8378; font-weight: 500; text-align: right; padding: 0 0 4px; }
+th { font-size: 11px; color: ${MUTE}; font-weight: 600; text-transform: uppercase; letter-spacing: .07em; text-align: right; padding: 0 0 5px; box-shadow: inset 0 -1px 0 ${INK}; }
 th:first-child { text-align: left; }
-td { padding: 10px 0; border-top: 1px solid #e4ded3; font-size: 22px; }
-td.n { font-weight: 600; } td.n span { font-weight: 400; color: #5d5850; font-size: 16px; margin-left: 6px; }
-td.x { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #0b6e4f; width: 70px; }
-td.h { text-align: right; font-variant-numeric: tabular-nums; color: #b7791f; width: 70px; }
-.foot { display: flex; justify-content: space-between; border-top: 1px solid #cfc8bb; padding-top: 14px; font-size: 17px; color: #5d5850; }
-.foot b { color: #1a1714; font-weight: 600; }
+td { padding: 8px 0; border-top: 1px solid ${RULE}; font-size: 20px; font-variant-numeric: tabular-nums; }
+tr:nth-child(2) td { border-top: 0; }
+td.n { font-weight: 600; } td.n span { font-weight: 400; color: ${MUTE}; font-size: 14px; margin-left: 6px; }
+td.x { text-align: right; font-family: "Newsreader", serif; font-weight: 600; font-size: 23px; width: 64px; }
+td.h { text-align: right; color: ${ACCENT}; font-weight: 650; width: 70px; }
+.foot { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px solid ${INK}; padding-top: 10px; font-size: 15px; color: ${MUTE}; }
+.url { font-family: "Newsreader", serif; font-size: 26px; font-weight: 600; color: ${INK}; font-variation-settings: "opsz" 72; }
+.url i { color: ${ACCENT}; font-style: normal; }
 </style></head><body>
-<div class="top"><div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div><div class="word">Quantitative <i>FPL</i></div></div>
+<div class="mast"><div class="word">Quantitative <i>FPL</i></div><div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div></div>
 <h1>The model's GW${gw} picks</h1>
 <div class="cols">
   <div class="col"><h2>Captain shortlist</h2><table><tr><th>Player · opponent</th><th>xP</th><th>10+ pts</th></tr>${captains.map(row).join("")}</table></div>
-  <div class="col"><h2>Differentials (under 10% owned)</h2><table><tr><th>Player</th><th>xP</th><th>10+ pts</th></tr>${diffs.map(drow).join("")}</table></div>
+  <div class="col"><h2>Differentials<small>under 10% owned</small></h2><table><tr><th>Player</th><th>xP</th><th>10+ pts</th></tr>${diffs.map(drow).join("")}</table></div>
 </div>
-<div class="foot"><span>${esc(record)}</span><b>quantfpl.com</b></div>
+<div class="foot"><span>${esc(record)}</span><span class="url">quantfpl<i>.com</i></span></div>
 </body></html>`;
 
 // --- render --------------------------------------------------------------------------------------------------------
