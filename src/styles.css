@@ -346,6 +346,7 @@ table.plain th { text-transform: uppercase; letter-spacing: .07em; font-size: 10
 .noteref:hover { color: var(--accent); }
 .side-link { font-size: 12.5px; text-decoration: none; }
 .side-link:hover { text-decoration: underline; }
+.side-social { display: flex; gap: 14px; }
 
 /* ---- track record: form guide (football-style W/D/L tiles) and small-multiple dot charts */
 .form-guide { display: grid; gap: 0; margin-top: 12px; }

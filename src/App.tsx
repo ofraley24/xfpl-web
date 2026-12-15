@@ -183,6 +183,10 @@ function Loaded({ d: d0 }: { d: Derived }) {
               </div>
             )}
             <a className="side-link" {...linkTo("paper")}>How it's built →</a>
+            <div className="side-social">
+              <a className="side-link" href="https://x.com/quantitativeFPL" target="_blank" rel="me noopener">X</a>
+              <a className="side-link" href="https://bsky.app/profile/quantfpl.com" target="_blank" rel="me noopener">Bluesky</a>
+            </div>
             <div className="seg" title="Theme">
               {(["auto", "light", "dark"] as const).map((t) => (
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>
