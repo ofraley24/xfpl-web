@@ -200,7 +200,7 @@ function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null;
         <>
           <p className="sub" style={{ margin: "8px 0 0", fontSize: 13 }}>
             <b>{imported.name}</b> ({imported.manager}) · squad as of the GW{imported.gw} deadline · £{fmt(imported.bankFpl)}m in the bank ·
-            team value £{fmt(imported.valueFpl)}m{imported.chip ? ` · ${imported.chip} played` : ""}.
+            team value £{fmt(imported.valueFpl)}m{imported.freeHitReverted ? ` · Free Hit played in GW${imported.gw}, so this is the squad it reverts to (from GW${imported.gw - 1})` : imported.chip ? ` · ${imported.chip} played` : ""}.
             {imported.missing.length > 0 && <> Not in this forecast: {names(imported.missing)}.</>}
           </p>
           {imported.gw < d.fc.deadline_gw && <p className="faint" style={{ margin: "4px 0 0", fontSize: 12 }}>Transfers since the GW{imported.gw} deadline aren't included <NoteRef n={1} /></p>}

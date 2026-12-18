@@ -13,6 +13,7 @@ export interface ImportedTeam {
   captain: number | null;
   vice: number | null;
   chip: string | null;
+  freeHitReverted: boolean; // Free Hit played in `gw`: squad, bank and captain are the restored pre-Free-Hit ones
   importedAt: string;
 }
 
@@ -35,7 +36,11 @@ export async function importTeam(teamId: number, known: Set<number>): Promise<Im
   const entry = await get<Entry>(`entry/${teamId}/`);
   const gw = entry.current_event;
   if (!gw) throw new Error("this team has not played a gameweek yet");
-  const picks = await get<Picks>(`entry/${teamId}/event/${gw}/picks/`);
+  let picks = await get<Picks>(`entry/${teamId}/event/${gw}/picks/`);
+  // A Free Hit squad lasts one gameweek: FPL then restores the squad and bank from before it, i.e. the previous
+  // gameweek's picks (transfers made ahead of the Free Hit deadline are reverted with it).
+  const freeHit = picks.active_chip === "freehit" && gw > 1;
+  if (freeHit) picks = { ...(await get<Picks>(`entry/${teamId}/event/${gw - 1}/picks/`)), active_chip: picks.active_chip };
   const order = [...picks.picks].sort((a, b) => a.position - b.position);
   return {
     teamId,
@@ -49,6 +54,7 @@ export async function importTeam(teamId: number, known: Set<number>): Promise<Im
     captain: order.find((p) => p.is_captain)?.element ?? null,
     vice: order.find((p) => p.is_vice_captain)?.element ?? null,
     chip: picks.active_chip,
+    freeHitReverted: freeHit,
     importedAt: new Date().toISOString(),
   };
 }
