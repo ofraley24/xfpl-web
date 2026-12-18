@@ -3,12 +3,12 @@ import { go, linkTo } from "../App";
 import { fmt, pct, useApp, useStored, XP_LABEL } from "../data";
 import { useJson } from "../evidence";
 import { atLeast } from "../prob";
-import { AIM_BUTTON, ClsChip, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, signed, TEMPLATE_EO, type Aim, type Field, type Row } from "../strategy";
+import { AIM_BUTTON, ClsChip, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, signed, TEMPLATE_OWN, type Aim, type Field, type Row } from "../strategy";
 import type { Player, Pmf } from "../types";
 import { NoteRef, Notes, StandinNote, PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
 
-const DIFF_EO = 0.1;   // a differential: owned (effectively) by under 10% of the field
+const DIFF_OWN = 0.1;   // a differential: owned by under 10% of the field
 
 export default function Overview() {
   const { d, excluded, mode, squad } = useApp();
@@ -24,7 +24,7 @@ export default function Overview() {
   const owned = useMemo(() => new Set(squad), [squad]);
   const top = useMemo(() => [...pool].sort((a, b) => b.xp - a.xp).slice(0, 10), [pool]);
   const picks = useMemo(() => (aim === "protect" ? forAim(pool, "protect")
-    : forAim(pool.filter((r) => r.eo < DIFF_EO && !owned.has(r.p.id)), aim)).slice(0, 10), [pool, aim, owned]);
+    : forAim(pool.filter((r) => r.own < DIFF_OWN && !owned.has(r.p.id)), aim)).slice(0, 10), [pool, aim, owned]);
   const captains = useMemo(() => {
     const best = (k: (r: Row) => number) => pool.reduce<Row | null>((m, r) => (!m || k(r) > k(m) ? r : m), null);
     return [
@@ -43,8 +43,8 @@ export default function Overview() {
   );
   const Mini = ({ r }: { r: Row }) => <td style={{ paddingTop: 2, paddingBottom: 0 }}><PmfBars pmf={r.pm} width={112} height={24} maxPts={20} /></td>;
   const pickTitle = aim === "protect" ? "Template to cover" : aim === "steady" ? "10 steady differentials" : aim === "chase" ? "10 punts" : "10 differentials";
-  const pickNote = aim === "protect" ? `${Math.round(100 * TEMPLATE_EO)}%+ EO in the ${fieldName}, by the expected points you lose to them without him`
-    : `under ${Math.round(100 * DIFF_EO)}% EO in the ${fieldName}${squad.length ? ", not in your squad" : ""}, ${aim === "chase" ? "by P(10+) × (1 − EO)" : "by expected gain on the field"}`;
+  const pickNote = aim === "protect" ? `${Math.round(100 * TEMPLATE_OWN)}%+ owned in the ${fieldName}, by the expected points you lose to them without him`
+    : `under ${Math.round(100 * DIFF_OWN)}% owned in the ${fieldName}${squad.length ? ", not in your squad" : ""}, ${aim === "chase" ? "by P(10+) × (1 − owned)" : "by expected gain on the field"}`;
 
   return (
     <div className="grid" style={{ gap: 28 }}>
@@ -66,7 +66,7 @@ export default function Overview() {
               <button key={k} className={aim === k ? "on" : ""} onClick={() => setAim(k)}>{AIM_BUTTON[k]}</button>))}</div>
           </div>
         </div>
-        {field !== "all" && stale && <p className="faint" style={{ margin: "6px 0 0", fontSize: 12 }}>EO from the {fieldName}'s GW{el!.gw} teams <NoteRef n={1} /></p>}
+        {field !== "all" && stale && <p className="faint" style={{ margin: "6px 0 0", fontSize: 12 }}>Ownership from the {fieldName}'s GW{el!.gw} teams <NoteRef n={1} /></p>}
       </section>
 
       <section className="two">
@@ -75,10 +75,10 @@ export default function Overview() {
             <h3 style={{ margin: 0 }}>Top 10, gameweek {gw}</h3><span className="metric-note">xP · {XP_LABEL[mode]}</span>
           </div>
           <div style={{ overflowX: "auto" }}><table className="plain" style={{ marginTop: 6 }}>
-            <thead><tr><th></th><th>Player</th><th className="r">xP</th><th className="r">EO</th><th>Distribution</th></tr></thead>
+            <thead><tr><th></th><th>Player</th><th className="r">xP</th><th className="r">Owned</th><th>Distribution</th></tr></thead>
             <tbody>{top.map((r, i) => (
               <tr key={r.p.id}><td className="faint num" style={{ width: 18, paddingRight: 0 }}>{i + 1}</td><Who r={r} />
-                <td className="r serif" style={{ fontSize: 18, fontWeight: 600 }}>{fmt(r.xp)}</td><td className="r num">{fmt(100 * r.eo, 0)}%</td><Mini r={r} /></tr>
+                <td className="r serif" style={{ fontSize: 18, fontWeight: 600 }}>{fmt(r.xp)}</td><td className="r num">{fmt(100 * r.own, 0)}%</td><Mini r={r} /></tr>
             ))}</tbody>
           </table></div>
           <button className="btn small" style={{ marginTop: 8 }} onClick={() => go("planner")}>All projections →</button>
@@ -89,9 +89,9 @@ export default function Overview() {
           </div>
           {picks.length ? (
             <div style={{ overflowX: "auto" }}><table className="plain" style={{ marginTop: 6 }}>
-              <thead><tr><th>Player</th><th>Risk</th><th className="r">xP</th><th className="r">EO</th>{aim === "protect" && <th className="r" title="xP × EO: expected points the field scores on him">Cost</th>}<th className="r" title="Chance of 10+ points">P(10+)</th><th>Distribution</th></tr></thead>
+              <thead><tr><th>Player</th><th>Risk</th><th className="r">xP</th><th className="r">Owned</th>{aim === "protect" && <th className="r" title="xP × owned: expected points the field scores on him">Cost</th>}<th className="r" title="Chance of 10+ points">P(10+)</th><th>Distribution</th></tr></thead>
               <tbody>{picks.map((r) => (
-                <tr key={r.p.id}><Who r={r} /><td><ClsChip c={r.cls} short /></td><td className="r num"><b>{fmt(r.xp)}</b></td><td className="r num">{fmt(100 * r.eo, 0)}%</td>
+                <tr key={r.p.id}><Who r={r} /><td><ClsChip c={r.cls} short /></td><td className="r num"><b>{fmt(r.xp)}</b></td><td className="r num">{fmt(100 * r.own, 0)}%</td>
                   {aim === "protect" && <td className="r num">{fmt(r.cover, 2)}</td>}<td className="r num">{pct(r.haul)}</td><Mini r={r} /></tr>
               ))}</tbody>
             </table></div>
@@ -121,11 +121,13 @@ export default function Overview() {
 
       <SameXp starters={pool.map((r) => r.p)} gw={gw} />
       <Notes>
-        <li>{field === "all" ? <>Against all managers, EO is FPL's overall ownership.</>
-          : stale ? <><b>EO is from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the deadline,
+        <li>Owned is the share of the field with the player in their squad, and drives the rankings above. The captain shortlist uses
+          EO (effective ownership: captains count twice), since captaincy is what it is about.</li>
+        <li>{field === "all" ? <>Against all managers, owned and EO are both FPL's overall ownership (no captaincy data).</>
+          : stale ? <><b>Ownership and EO are from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the deadline,
             so their transfers and captain choices for GW{gw} can't be seen yet. Players they have just bought or sold, and changes of
             captain, are not reflected.</>
-          : <>EO is from gameweek {el!.gw} {fieldName} teams.</>}</li>
+          : <>Ownership and EO are from gameweek {el!.gw} {fieldName} teams.</>}</li>
         <li>{squad.length ? <>Players in your squad are marked owned. Transfers made since the last deadline are only included if you added them on <a {...linkTo("squad")}>My squad</a>.</>
           : <>Load your team in <a {...linkTo("squad")}>My squad</a> to mark the players you own and leave them out of the differentials.</>}</li>
         <li>xP is {XP_LABEL[mode]}. <a {...linkTo("paper")}>How the model works</a>.</li>

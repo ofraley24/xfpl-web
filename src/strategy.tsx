@@ -10,15 +10,16 @@ export type Cls = "template" | "steady" | "punt";
 
 export interface Row {
   p: Player; pm: Pmf; n: number; xp: number; sd: number; floor: number; ceil: number; haul: number; target: number;
-  eo: number;           // the field's effective ownership (a multiplier; can exceed 1)
-  gain: number;         // xP x (1 - EO): expected points gained on the field by starting him
-  cover: number;        // xP x EO: expected points the field scores on him, i.e. what not owning him costs
-  swing: number;        // |1 - EO| x SD: typical size of his effect on your points minus the field's
+  own: number;          // share of the field owning him (0-1); drives gain, cover, swing and the template cut-off
+  eo: number;           // the field's effective ownership (captain counts twice; can exceed 1): captaincy maths only
+  gain: number;         // xP x (1 - own): expected points gained on the field by starting him
+  cover: number;        // xP x own: expected points the field scores on him, i.e. what not owning him costs
+  swing: number;        // |1 - own| x SD: typical size of his effect on your points minus the field's
   idx: number | null;   // SD / typical SD for his xP among same-position players (1 = typical; local fit, linear at sparse ends)
   cls: Cls | null;
 }
 
-export const TEMPLATE_EO = 0.5;
+export const TEMPLATE_OWN = 0.5;
 export const FIELD_LABEL: Record<Field, string> = { top10k: "top 10k", top100k: "top 100k", all: "all managers" };
 export const FIELD_BUTTON: Record<Field, string> = { top10k: "Top 10k", top100k: "Top 100k", all: "All managers" };
 export const AIM_BUTTON: Record<Aim, string> = { all: "Best gain", protect: "Protect a lead", steady: "Steady differentials", chase: "Chase upside" };
@@ -68,10 +69,11 @@ export function trend<T extends { p: Player }>(rows: T[], x: (r: T) => number, f
 }
 
 /** Every probable, fit starter over [from, to], scored against the field. Spread is normalised within position across this
- *  whole pool, so filter by price or position afterwards. Without the elite file, or with field "all", EO is overall ownership. */
+ *  whole pool, so filter by price or position afterwards. Without the elite file, or with field "all", ownership and EO are
+ *  both FPL's overall ownership (no captaincy data). */
 export function scorePool(o: { players: Player[]; el: Elite | null; field: Field; from: number; to: number; excluded: Set<string>; haulLine: number; target: number }): Row[] {
-  const eoOf = new Map<number, number>();
-  if (o.el && o.field !== "all") for (const e of o.el.players) eoOf.set(e.id, e[`${o.field}_eo`]);
+  const eoOf = new Map<number, number>(), ownOf = new Map<number, number>();
+  if (o.el && o.field !== "all") for (const e of o.el.players) { eoOf.set(e.id, e[`${o.field}_eo`]); ownOf.set(e.id, e[`${o.field}_own`]); }
   const out: Row[] = [];
   for (const p of o.players) {
     if (!p.fixtures.some((f) => f.gw >= o.from && f.gw <= o.to && f.xi)) continue;   // probable starters
@@ -79,9 +81,10 @@ export function scorePool(o: { players: Player[]; el: Elite | null; field: Field
     const r = rangePmf(p, o.from, o.to, o.excluded);
     if (!r) continue;
     const xp = mean(r.pm), sd = sdOf(r.pm);
-    const eo = o.field === "all" || !o.el ? p.own / 100 : eoOf.get(p.id) ?? 0;   // absent from the elite file: nobody there owns him
+    const overall = o.field === "all" || !o.el;   // absent from the elite file: nobody there owns him
+    const eo = overall ? p.own / 100 : eoOf.get(p.id) ?? 0, own = overall ? p.own / 100 : ownOf.get(p.id) ?? 0;
     out.push({ p, pm: r.pm, n: r.n, xp, sd, floor: quantile(r.pm, 0.2), ceil: quantile(r.pm, 0.9), haul: atLeast(r.pm, o.haulLine),
-      target: atLeast(r.pm, o.target), eo, gain: xp * (1 - eo), cover: xp * eo, swing: Math.abs(1 - eo) * sd, idx: null, cls: null });
+      target: atLeast(r.pm, o.target), own, eo, gain: xp * (1 - own), cover: xp * own, swing: Math.abs(1 - own) * sd, idx: null, cls: null });
   }
   for (const ps of POSITIONS) {
     const rs = out.filter((r) => r.p.pos === ps);
@@ -92,7 +95,7 @@ export function scorePool(o: { players: Player[]; el: Elite | null; field: Field
     for (const r of rs) {
       const t = typ.get(r.p.id) ?? (n >= 5 ? my + b * (r.xp - mx) : null);
       r.idx = t != null && t > 0 ? r.sd / t : null;
-      r.cls = r.eo >= TEMPLATE_EO ? "template" : r.idx == null ? null : r.idx > 1 ? "punt" : "steady";
+      r.cls = r.own >= TEMPLATE_OWN ? "template" : r.idx == null ? null : r.idx > 1 ? "punt" : "steady";
     }
   }
   return out;
@@ -103,6 +106,6 @@ export function scorePool(o: { players: Player[]; el: Elite | null; field: Field
 export function forAim(rows: Row[], aim: Aim): Row[] {
   const keep = aim === "protect" ? (r: Row) => r.cls === "template" : aim === "steady" ? (r: Row) => r.cls === "steady"
     : aim === "chase" ? (r: Row) => r.cls === "punt" : () => true;
-  const key = aim === "protect" ? (r: Row) => r.cover : aim === "chase" ? (r: Row) => r.target * (1 - r.eo) : (r: Row) => r.gain;
+  const key = aim === "protect" ? (r: Row) => r.cover : aim === "chase" ? (r: Row) => r.target * (1 - r.own) : (r: Row) => r.gain;
   return rows.filter(keep).sort((a, b) => key(b) - key(a));
 }
