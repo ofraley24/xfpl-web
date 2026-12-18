@@ -98,7 +98,7 @@ function Countdown({ iso }: { iso: string }) {
 function Loaded({ d: d0 }: { d: Derived }) {
   const route = useRoute();
   const fullAvailable = hasFullModel(d0.fc);
-  const [modeStored, setMode] = useStored<XpMode>("xpmode", "start");
+  const [modeStored, setMode] = useStored<XpMode>("xpmode2", "full"); // new key: earlier visits stored the old "start" default
   const mode: XpMode = fullAvailable ? modeStored : "start";
   const d = useMemo(() => withMode(d0, mode), [d0, mode]);
   const first = d.gws[0], last = d.gws[d.gws.length - 1];

@@ -24,7 +24,10 @@ export function bestLineup(squad: Player[], gw: number, excluded: Set<string>, b
     .flatMap((pos) => byPos[pos].slice(XI_MIN[pos], XI_MAX[pos]))
     .sort((a, b) => val(b) - val(a));
   xi.push(...rest.slice(0, 11 - xi.length));
-  const bench = squad.filter((p) => !xi.includes(p));
+  // FPL's bench: the reserve keeper in its own slot on the left, then outfield substitutes in order 1-3 (best first).
+  const benchRest = squad.filter((p) => !xi.includes(p));
+  const bench = [...benchRest.filter((p) => p.pos === "GKP"),
+                 ...benchRest.filter((p) => p.pos !== "GKP").sort((a, b) => val(b) - val(a))];
   const captain = xi.reduce<Player | null>((c, p) => (!c || val(p) > val(c) ? p : c), null);
   const points = xi.reduce((s, p) => s + val(p), 0) + (captain ? val(captain) : 0);
   return { gw, xi, bench, captain, points };

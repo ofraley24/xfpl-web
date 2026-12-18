@@ -228,7 +228,8 @@ function PlanCard({ imported, squad, lineups }: { imported: ImportedTeam; squad:
   const next = lineups[0];
   const byXp = next ? [...next.xi].sort((a, b) => gwXp(b, next.gw, excluded) - gwXp(a, next.gw, excluded)) : [];
   const vice = byXp.find((p) => p.id !== next?.captain?.id);
-  const bench = next ? [...next.bench.filter((p) => p.pos === "GKP"), ...next.bench.filter((p) => p.pos !== "GKP").sort((a, b) => gwXp(b, next.gw, excluded) - gwXp(a, next.gw, excluded))] : [];
+  const benchGk = next?.bench.find((p) => p.pos === "GKP");
+  const bench = next ? next.bench.filter((p) => p.pos !== "GKP") : []; // outfield subs, already in order
   return (
     <div className="panel">
       <div className="row" style={{ justifyContent: "space-between" }}>
@@ -260,7 +261,7 @@ function PlanCard({ imported, squad, lineups }: { imported: ImportedTeam; squad:
       </div>
       {next && (
         <p style={{ margin: "12px 0 0" }}>
-          <b>GW{next.gw}:</b> captain <b>{next.captain?.name}</b>, vice <b>{vice?.name}</b> · bench order {bench.map((p) => p.name).join(", ")}
+          <b>GW{next.gw}:</b> captain <b>{next.captain?.name}</b>, vice <b>{vice?.name}</b> · bench order {bench.map((p, i) => `${i + 1}. ${p.name}`).join(", ")}{benchGk && <> · sub keeper {benchGk.name}</>}
         </p>
       )}
       <div className="row" style={{ marginTop: 12 }}>

@@ -31,7 +31,8 @@ export function Pitch({ lineup, fresh, caption }: { lineup: GwLineup; fresh?: Se
         ))}
       </div>
       <div className="bench">
-        {lineup.bench.map((p, i) => card(p, p.pos === "GKP" ? "GKP" : String(lineup.bench[0]?.pos === "GKP" ? i : i + 1)))}
+        <div className="benchgk">{lineup.bench.filter((p) => p.pos === "GKP").map((p) => card(p, "GKP"))}</div>
+        {lineup.bench.filter((p) => p.pos !== "GKP").map((p, i) => card(p, String(i + 1)))}
       </div>
       <div className="pitchcap">{caption ?? `GW${lineup.gw} expected: ${fmt(lineup.points)} pts`}</div>
     </div>
