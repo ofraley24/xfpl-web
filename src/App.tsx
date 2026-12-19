@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { FollowCard, FollowIcon, FollowSide } from "./follow";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
 import type { XpMode } from "./types";
 import type { Forecast } from "./types";
@@ -146,6 +147,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
         <button className="btn small" onClick={() => setMenu(true)} aria-label="Open menu">☰</button>
         <span className="wordmark">Quantitative <i>FPL</i></span>
         <span className="spacer" />
+        <FollowIcon />
         <span className="muted" style={{ fontSize: 12 }}>GW{d.fc.deadline_gw} · <Countdown iso={d.fc.deadline_utc} /></span>
       </div>
       {menu && <div className="drawer-bg" onClick={() => setMenu(false)} />}
@@ -155,6 +157,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
             <div className="wordmark">Quantitative <i>FPL</i></div>
             <div className="tagline">Forecasting points distributions to personalise your strategy.</div>
           </div>
+          <FollowSide />
           <nav className="grid" style={{ gap: 14 }} aria-label="Sections">
             {NAV.map((g) => (
               <div key={g.group ?? "home"} className="nav-group">
@@ -183,10 +186,6 @@ function Loaded({ d: d0 }: { d: Derived }) {
               </div>
             )}
             <a className="side-link" {...linkTo("paper")}>How it's built →</a>
-            <div className="side-social">
-              <a className="side-link" href="https://x.com/quantitativeFPL" target="_blank" rel="me noopener">X</a>
-              <a className="side-link" href="https://bsky.app/profile/quantfpl.com" target="_blank" rel="me noopener">Bluesky</a>
-            </div>
             <div className="seg" title="Theme">
               {(["auto", "light", "dark"] as const).map((t) => (
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>
@@ -205,6 +204,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
           {route === "compare" && <Compare />}
           {route === "paper" && <Paper />}
           {route === "record" && <TrackRecord />}
+          <FollowCard />
         </main>
       </div>
       {open !== null && d.byId.has(open) && <PlayerDrawer id={open} onClose={() => setOpen(null)} />}

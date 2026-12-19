@@ -368,3 +368,18 @@ details.tables { border-top: 1px solid var(--line-strong); padding-top: 8px; }
 details.tables summary { cursor: pointer; color: var(--muted); font-weight: 600; }
 @media (max-width: 700px) { .fg-row { grid-template-columns: 1fr auto; } .fg-tiles { grid-column: 1 / -1; order: 3; } }
 @media (max-width: 760px) { .sm-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* follow prompts (follow.tsx) */
+.follow-side { display: grid; gap: 6px; }
+.follow-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 8px 12px; font-size: 13.5px; }
+.follow-sub { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.follow-sub a { color: inherit; }
+.follow-icon { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
+.follow-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+  margin: 36px 0 8px; padding: 16px 18px; border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); background: var(--panel); }
+.follow-title { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.follow-card .muted { font-size: 13px; }
+.follow-actions { display: flex; align-items: center; gap: 8px; }
+.follow-actions .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+.follow-x { background: none; border: 0; color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px 0 6px; }
+.follow-x:hover { color: var(--text); }
