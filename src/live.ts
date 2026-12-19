@@ -21,7 +21,7 @@ export interface FplPicks {
   entry_history: { event: number; points: number; total_points: number; event_transfers: number; event_transfers_cost: number; overall_rank: number | null };
   picks: FplPick[];
 }
-export interface FplLiveEl { id: number; stats: { minutes: number; total_points: number; bonus: number; bps: number; goals_scored: number; assists: number; clean_sheets: number }; explain: { fixture: number; stats: { identifier: string; points: number; value: number }[] }[] }
+export interface FplLiveEl { id: number; stats: { minutes: number; total_points: number; bonus: number; bps: number; goals_scored: number; assists: number; clean_sheets: number; expected_goals?: string }; explain: { fixture: number; stats: { identifier: string; points: number; value: number }[] }[] }
 export interface FplFixtureStat { identifier: string; h: { value: number; element: number }[]; a: { value: number; element: number }[] }
 export interface FplFixture {
   id: number; event: number; team_h: number; team_a: number; kickoff_time: string | null;
