@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "live" | "optimiser" | "stats" | "compare" | "paper" | "record";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "paper" | "record";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -46,16 +46,9 @@ export const ROUTE_META: RouteMeta[] = [
   {
     key: "squad", path: "/fpl-transfer-planner",
     title: "FPL transfer planner for your team · Quantitative FPL",
-    description: "Import your FPL team and plan the week: the best transfers over your horizon, whether a hit pays, who to captain and when to play your chips.",
+    description: "Import your FPL team and plan the week: the best transfers over your horizon, whether a hit pays, who to captain and when to play your chips, then follow your live score.",
     h1: "FPL transfer planner",
     summary: "Import your FPL team or build one, then plan the week: the best transfers over your horizon (and whether a hit pays), who to captain, and when to play your chips.",
-  },
-  {
-    key: "live", path: "/fpl-live-score",
-    title: "FPL live score and projected final points for your team · Quantitative FPL",
-    description: "Track your FPL team's score live during the gameweek: provisional bonus, automatic substitutions and the model's projected final score.",
-    h1: "FPL live score",
-    summary: "Enter your FPL team id to follow your gameweek score as the matches play, with provisional bonus, automatic substitutions and a projected final score from the model's expected points.",
   },
   {
     key: "optimiser", path: "/fpl-chip-optimiser",

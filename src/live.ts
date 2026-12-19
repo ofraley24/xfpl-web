@@ -9,10 +9,10 @@
 // - Bench Boost: all 15 count and nobody is substituted.
 
 import type { Derived } from "./data";
-import type { Pos, PlayerFixture, Pmf } from "./types";
+import type { Player, Pos, PlayerFixture, Pmf } from "./types";
 
 // ---- FPL shapes (only the fields used) ----
-export interface FplEntry { id: number; name: string; player_first_name: string; player_last_name: string; current_event: number | null; summary_overall_points?: number }
+export interface FplEntry { id: number; name: string; player_first_name: string; player_last_name: string; current_event: number | null; summary_overall_points?: number; summary_overall_rank?: number | null; summary_event_points?: number }
 export interface FplPick { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; element_type: number }
 export interface FplPicks {
   active_chip: string | null;
@@ -27,7 +27,8 @@ export interface FplFixture {
   team_h_score: number | null; team_a_score: number | null; stats: FplFixtureStat[];
 }
 
-export interface LiveRaw { entry: FplEntry; gw: number; picks: FplPicks; live: FplLiveEl[]; fixtures: FplFixture[]; fetchedAt: number }
+export interface FplHistory { current: { event: number; total_points: number; overall_rank: number | null }[] }
+export interface LiveRaw { entry: FplEntry; gw: number; picks: FplPicks; live: FplLiveEl[]; fixtures: FplFixture[]; history: FplHistory | null; fetchedAt: number }
 
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(`/api/fpl/${path}`);
@@ -40,12 +41,13 @@ export async function fetchLive(teamId: number): Promise<LiveRaw> {
   const entry = await get<FplEntry>(`entry/${teamId}/`);
   const gw = entry.current_event;
   if (!gw) throw new Error("this team has not played a gameweek yet");
-  const [picks, live, fixtures] = await Promise.all([
+  const [picks, live, fixtures, history] = await Promise.all([
     get<FplPicks>(`entry/${teamId}/event/${gw}/picks/`),
     get<{ elements: FplLiveEl[] }>(`event/${gw}/live/`),
     get<FplFixture[]>(`fixtures/?event=${gw}`),
+    get<FplHistory>(`entry/${teamId}/history/`).catch(() => null),
   ]);
-  return { entry, gw, picks, live: live.elements, fixtures, fetchedAt: Date.now() };
+  return { entry, gw, picks, live: live.elements, fixtures, history, fetchedAt: Date.now() };
 }
 
 // ---- computation ----
@@ -142,12 +144,27 @@ function remaining(f: FplFixture, pf: PlayerFixture | undefined, minutes: number
   return { xp: pOn * (pf.xp_sub ?? 1) * left, v: v * left * pOn };
 }
 
+/** A player's expected points still to come this gameweek, over his team's fixtures. */
+function playerRemaining(p: Player, fx: FplFixture[], minutes: number): { xp: number; v: number } {
+  let xp = 0, v = 0;
+  for (const f of fx) {
+    const r = remaining(f, p.fixtures.find((x) => x.fixture === f.id), minutes);
+    xp += r.xp; v += r.v;
+  }
+  return { xp, v };
+}
+
+const teamFixtures = (fixtures: FplFixture[]) => {
+  const m = new Map<number, FplFixture[]>();
+  for (const f of fixtures) for (const t of [f.team_h, f.team_a]) m.set(t, [...(m.get(t) ?? []), f]);
+  return m;
+};
+
 export function computeLive(raw: LiveRaw, d: Derived): LiveScore {
   const { gw, picks, fixtures } = raw;
   const live = new Map(raw.live.map((e) => [e.id, e]));
   const prov = provisionalBonus(fixtures);
-  const byTeam = new Map<number, FplFixture[]>();
-  for (const f of fixtures) for (const t of [f.team_h, f.team_a]) byTeam.set(t, [...(byTeam.get(t) ?? []), f]);
+  const byTeam = teamFixtures(fixtures);
   const fxById = new Map(fixtures.map((f) => [f.id, f]));
   const forecastGw = d.fc.deadline_gw === gw;
   const bboost = picks.active_chip === "bboost";
@@ -162,13 +179,7 @@ export function computeLive(raw: LiveRaw, d: Derived): LiveScore {
     if (team == null && le) fx = le.explain.map((x) => fxById.get(x.fixture)).filter((f): f is FplFixture => !!f);
     const status: Status = fx.length === 0 ? (team == null && minutes > 0 ? "done" : "blank")
       : fx.every(fixtureDone) ? "done" : fx.some(fixtureLive) ? "playing" : fx.some((f) => fixtureDone(f)) ? "playing" : "todo";
-    let remXp = 0, remVar = 0;
-    if (forecastGw && p) {
-      for (const f of fx) {
-        const r = remaining(f, p.fixtures.find((x) => x.fixture === f.id), minutes);
-        remXp += r.xp; remVar += r.v;
-      }
-    }
+    const { xp: remXp, v: remVar } = forecastGw && p ? playerRemaining(p, fx, minutes) : { xp: 0, v: 0 };
     const pb = prov.get(pk.element) ?? 0;
     return {
       id: pk.element, name: p?.name ?? `#${pk.element}`, pos: p?.pos ?? POS_OF[pk.element_type] ?? "MID", team,
@@ -225,6 +236,40 @@ export function computeLive(raw: LiveRaw, d: Derived): LiveScore {
     gw, chip: picks.active_chip, players, points, transferCost, benchPoints, projected, lo, hi,
     fixturesDone: done, fixturesTotal: fixtures.length, anyLive: fixtures.some(fixtureLive), allDone,
   };
+}
+
+// ---- overall rank and points ----
+// FPL's own figures: the rank and total at the end of last gameweek, and FPL's live overall rank. The projected overall
+// total adds this gameweek's projected score. A projected final rank (sampled overall standings plus the field's
+// ownership-weighted expected points by rank band) was tried on 2026-12-19 and left out as too rough: it gave everyone
+// at a rank the same gain. A better one would need a sample of managers' actual picks.
+
+export interface Overall {
+  startRank: number | null;    // overall rank at the end of last gameweek
+  nowRank: number | null;      // FPL's live overall rank
+  startTotal: number | null;   // overall points at the end of last gameweek
+  nowTotal: number | null;     // plus this gameweek's live points
+  projectedTotal: number | null;
+}
+
+export function overall(raw: LiveRaw, score: LiveScore): Overall {
+  const last = raw.history?.current.find((e) => e.event === raw.gw - 1);
+  const startTotal = last?.total_points
+    ?? (raw.entry.summary_overall_points != null ? raw.entry.summary_overall_points - (raw.entry.summary_event_points ?? 0) : null);
+  return {
+    startRank: last?.overall_rank ?? null,
+    nowRank: raw.entry.summary_overall_rank ?? null,
+    startTotal,
+    nowTotal: startTotal != null ? startTotal + score.points : null,
+    projectedTotal: startTotal != null && score.projected != null ? startTotal + score.projected : null,
+  };
+}
+
+/** 1234567 -> "1.23M", 650808 -> "651k", 9500 -> "9,500" */
+export function fmtRank(r: number): string {
+  if (r >= 1_000_000) return `${(r / 1_000_000).toFixed(2)}M`;
+  if (r >= 100_000) return `${Math.round(r / 1000)}k`;
+  return r.toLocaleString();
 }
 
 export const CHIP_NAME: Record<string, string> = { bboost: "Bench Boost", "3xc": "Triple Captain", freehit: "Free Hit", wildcard: "Wildcard", manager: "Assistant Manager" };

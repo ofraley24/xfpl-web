@@ -1,2 +1,4 @@
 # Google Search Console file check needs this exact path with no redirect (Pages would 308 a .html file).
 /google3fd925cb7100730d.html /google-site-verification.txt 200
+# The live score page (live for an hour on 2026-12-19) moved into My squad.
+/fpl-live-score /fpl-transfer-planner#live 301

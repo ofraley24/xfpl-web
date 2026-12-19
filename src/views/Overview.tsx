@@ -7,6 +7,7 @@ import { AIM_BUTTON, ClsChip, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, sign
 import type { Player, Pmf } from "../types";
 import { NoteRef, Notes, StandinNote, PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
+import { LiveCard } from "./Live";
 
 const DIFF_OWN = 0.1;   // a differential: owned by under 10% of the field
 
@@ -53,6 +54,8 @@ export default function Overview() {
         <h1>Forecasting points distributions to personalise your strategy.</h1>
         <p className="lede">Every player's full range of outcomes, scored against the managers you are competing with.</p>
       </header>
+
+      <LiveCard />
 
       <section className="panel">
         <h3 style={{ margin: "0 0 8px" }}>Your situation</h3>

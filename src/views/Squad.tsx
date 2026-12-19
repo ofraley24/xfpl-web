@@ -10,6 +10,7 @@ import { FIELD_BUTTON, FIELD_LABEL, type Field } from "../strategy";
 import type { Player } from "../types";
 import { NoteRef, Notes, PlayerName, PlayerSearch, PmfBars, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
+import LivePanel from "./Live";
 
 export default function Squad() {
   const { d, from, to, excluded, squad: ids, setSquad, bank, setBank } = useApp();
@@ -56,6 +57,8 @@ export default function Squad() {
       </div>
 
       <ImportPanel imported={imported} setImported={setImported} />
+
+      {imported && <LivePanel teamId={imported.teamId} />}
 
       <div className="two">
         <div className="panel">
@@ -113,6 +116,13 @@ export default function Squad() {
         <li>Your team id is the number in the address of your FPL Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/…
           The import reads the public team page only and never asks for your password.</li>
         <li>Each gameweek the best XI and captain are picked automatically from your squad's xP.</li>
+        <li><b>The live score</b> shows your imported team's current gameweek as FPL scores it, bonus included: bonus marked ~ follows the
+          live bonus-points ranking and can change until FPL confirms it, about an hour after the final whistle. Automatic substitutions
+          (and the captaincy passing to the vice) are made only once certain: a starter who did not play, once all his team's matches
+          are over. The projected final score adds the pre-deadline forecast's expected points for the minutes left; it ignores
+          substitutions that may still happen and treats players as independent, so it is a guide.</li>
+        <li><b>Overall rank now is FPL's own live rank</b>, which FPL updates a few times an hour. Projected overall points are
+          your total before the gameweek plus the projected gameweek score.</li>
       </Notes>
     </div>
   );
