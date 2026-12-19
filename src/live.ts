@@ -12,14 +12,16 @@ import type { Derived } from "./data";
 import type { Player, Pos, PlayerFixture, Pmf } from "./types";
 
 // ---- FPL shapes (only the fields used) ----
-export interface FplEntry { id: number; name: string; player_first_name: string; player_last_name: string; current_event: number | null; summary_overall_points?: number; summary_overall_rank?: number | null; summary_event_points?: number }
+export interface FplEntry { id: number; name: string; player_first_name: string; player_last_name: string; current_event: number | null; summary_overall_points?: number; summary_overall_rank?: number | null; summary_event_points?: number;
+  leagues?: { classic: FplLeagueRef[] } }
+export interface FplLeagueRef { id: number; name: string; league_type: string; rank_count: number | null; entry_rank: number | null }
 export interface FplPick { element: number; position: number; multiplier: number; is_captain: boolean; is_vice_captain: boolean; element_type: number }
 export interface FplPicks {
   active_chip: string | null;
   entry_history: { event: number; points: number; total_points: number; event_transfers: number; event_transfers_cost: number; overall_rank: number | null };
   picks: FplPick[];
 }
-export interface FplLiveEl { id: number; stats: { minutes: number; total_points: number; bonus: number; bps: number; goals_scored: number; assists: number; clean_sheets: number }; explain: { fixture: number }[] }
+export interface FplLiveEl { id: number; stats: { minutes: number; total_points: number; bonus: number; bps: number; goals_scored: number; assists: number; clean_sheets: number }; explain: { fixture: number; stats: { identifier: string; points: number; value: number }[] }[] }
 export interface FplFixtureStat { identifier: string; h: { value: number; element: number }[]; a: { value: number; element: number }[] }
 export interface FplFixture {
   id: number; event: number; team_h: number; team_a: number; kickoff_time: string | null;
@@ -263,6 +265,81 @@ export function overall(raw: LiveRaw, score: LiveScore): Overall {
     nowTotal: startTotal != null ? startTotal + score.points : null,
     projectedTotal: startTotal != null && score.projected != null ? startTotal + score.projected : null,
   };
+}
+
+// ---- live mini-league ----
+// Each manager's live score is worked out from their own picks, with the same live points and fixtures as yours. Picks
+// do not change during a gameweek, so they are fetched once per manager. The total before the gameweek comes from the
+// league standings: FPL's event_total there is before transfer hits, its total after them.
+
+export interface FplStandingRow { entry: number; entry_name: string; player_name: string; rank: number; last_rank: number; total: number; event_total: number }
+export interface FplLeague { league: { id: number; name: string }; standings: { has_next: boolean; results: FplStandingRow[] } }
+
+export const fetchLeague = (id: number) => get<FplLeague>(`leagues-classic/${id}/standings/`);
+
+const picksCache = new Map<string, Promise<FplPicks>>();
+/** A manager's picks for a gameweek, fetched once (a failed fetch is forgotten, so it is tried again next time). */
+export function fetchPicks(entry: number, gw: number): Promise<FplPicks> {
+  const k = `${entry}:${gw}`;
+  let p = picksCache.get(k);
+  if (!p) {
+    p = get<FplPicks>(`entry/${entry}/event/${gw}/picks/`);
+    p.catch(() => picksCache.delete(k));
+    picksCache.set(k, p);
+  }
+  return p;
+}
+
+/** Fetch many managers' picks, a few at a time. */
+export async function fetchAllPicks(entries: number[], gw: number, parallel = 6): Promise<Map<number, FplPicks>> {
+  const out = new Map<number, FplPicks>();
+  let i = 0;
+  const worker = async () => {
+    while (i < entries.length) {
+      const e = entries[i++];
+      try { out.set(e, await fetchPicks(e, gw)); } catch { /* left out: shown as unavailable */ }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(parallel, entries.length) }, worker));
+  return out;
+}
+
+export interface LeagueRow {
+  entry: number;
+  team: string;
+  manager: string;
+  startTotal: number;      // before the gameweek
+  startRank: number;       // league rank before the gameweek (by startTotal)
+  points: number | null;   // live gameweek points, after hits (null: picks unavailable)
+  total: number;           // live total
+  rank: number;            // live league rank
+  projected: number | null;
+  score: LiveScore | null;
+}
+
+const rankBy = <T,>(rows: T[], key: (r: T) => number) => {
+  const sorted = [...rows].sort((a, b) => key(b) - key(a));
+  const rank = new Map<T, number>();
+  sorted.forEach((r, i) => rank.set(r, i > 0 && key(sorted[i - 1]) === key(r) ? rank.get(sorted[i - 1])! : i + 1));
+  return rank;
+};
+
+export function computeLeague(league: FplLeague, picks: Map<number, FplPicks>, raw: LiveRaw, d: Derived): LeagueRow[] {
+  const rows = league.standings.results.map((r) => {
+    const pk = picks.get(r.entry);
+    const cost = pk?.entry_history.event_transfers_cost ?? 0;
+    const startTotal = r.total - r.event_total + cost;
+    const score = pk ? computeLive({ ...raw, picks: pk, history: null }, d) : null;
+    const points = score ? score.points : null;
+    return {
+      entry: r.entry, team: r.entry_name, manager: r.player_name, startTotal, startRank: 0,
+      points, total: score ? startTotal + score.points : r.total, rank: 0,
+      projected: score?.projected != null ? startTotal + score.projected : null, score,
+    };
+  });
+  const start = rankBy(rows, (r) => r.startTotal), now = rankBy(rows, (r) => r.total);
+  for (const r of rows) { r.startRank = start.get(r)!; r.rank = now.get(r)!; }
+  return rows.sort((a, b) => a.rank - b.rank || b.total - a.total);
 }
 
 /** 1234567 -> "1.23M", 650808 -> "651k", 9500 -> "9,500" */

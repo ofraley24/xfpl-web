@@ -2,6 +2,7 @@
 // so the browser cannot call it directly). Only GET, and only these paths with numeric ids:
 //   entry/{id}/   entry/{id}/history/   entry/{id}/transfers/   entry/{id}/event/{gw}/picks/
 //   event/{gw}/live/   fixtures/?event={gw}   (live scores, for the live page)
+//   leagues-classic/{id}/standings/   (a classic league's first page, no query: the live mini-league)
 // Anything else is refused, so this is not an open proxy. Nothing is stored; team responses are cached for 2 minutes,
 // live ones for 30 seconds (one upstream request per edge location, however many people are watching).
 // The same rule is mirrored for local development in vite.config.ts.
@@ -12,6 +13,7 @@ export const ALLOWED = [
   /^entry\/\d{1,10}\/event\/\d{1,2}\/picks\/$/,
   /^event\/\d{1,2}\/live\/$/,
   /^fixtures\/$/,
+  /^leagues-classic\/\d{1,10}\/standings\/$/,   // first page only (top 50), for the live mini-league
 ];
 const LIVE = [/^event\//, /^fixtures\//];
 

@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import { linkTo } from "../App";
 import { HorizonChart, PitChart, RatioChart, ReliabilityChart, ratioOf } from "../charts";
 import { useEvidence, useTrack, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence, type Track } from "../evidence";
+import SameXp from "./SameXp";
 
 const Eq = ({ tex }: { tex: string }) => {
   const html = useMemo(() => katex.renderToString(tex, { displayMode: true, throwOnError: false }), [tex]);
@@ -134,6 +135,7 @@ export default function Paper() {
         what makes season-long totals honest: a player's talent error repeats across their fixtures. Finally, goal and assist rates
         pass through a calibration curve fitted only on earlier seasons' out-of-sample forecasts, which corrects a slight
         over-confidence at the extremes.</p>
+      <SameXp />
 
       <h2 id="testing">{H("testing")}How it was tested</h2>
       <p>Each development season is predicted by a model fitted only on the seasons before it, and every number below is out of

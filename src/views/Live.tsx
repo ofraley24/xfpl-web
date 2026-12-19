@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { go } from "../App";
 import { fmt, useApp, useStored } from "../data";
 import type { ImportedTeam } from "../fplTeam";
-import { CHIP_NAME, computeLive, fetchLive, fixtureDone, fixtureLive, fmtRank, overall, type FplFixture, type LiveRaw, type LiveScore, type Overall } from "../live";
+import { CHIP_NAME, computeLeague, computeLive, fetchAllPicks, fetchLeague, fetchLive, fixtureDone, fixtureLive, fmtRank, overall, type FplFixture, type FplLeague, type FplLeagueRef, type FplLiveEl, type FplPicks, type LiveRaw, type LiveScore, type Overall } from "../live";
 import { LivePitch } from "../pitch";
+import { ModelLive } from "./ModelLive";
 
 const REFRESH_MS = 60_000;
 
@@ -86,6 +87,88 @@ function RankKpis({ score, rank }: { score: LiveScore; rank: Overall }) {
   );
 }
 
+/** The imported team's private classic leagues, for the picker; the default is the smallest with company (2-50 managers). */
+function privateLeagues(raw: LiveRaw): FplLeagueRef[] {
+  return (raw.entry.leagues?.classic ?? []).filter((l) => l.league_type === "x" && (l.rank_count ?? 0) > 1);
+}
+
+/** A classic league live: every manager's score from their own picks, ranked on live totals. Click a row for the pitch. */
+export function MiniLeague({ raw }: { raw: LiveRaw }) {
+  const { d } = useApp();
+  const leagues = privateLeagues(raw);
+  const [stored, setStored] = useStored<number | null>("live:league", null);
+  const fallback = [...leagues].sort((a, b) => ((a.rank_count ?? 999) <= 50 ? 0 : 1) - ((b.rank_count ?? 999) <= 50 ? 0 : 1))[0];
+  const chosen = leagues.find((l) => l.id === stored) ?? fallback;
+  const [league, setLeague] = useState<FplLeague | null>(null);
+  const [picks, setPicks] = useState<Map<number, FplPicks> | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
+  const [tick, setTick] = useState(0);
+
+  // standings (for totals before the gameweek) every 5 minutes; picks once
+  useEffect(() => { const t = setInterval(() => setTick((x) => x + 1), 5 * 60_000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (!chosen) return;
+    let stop = false;
+    setErr(null);
+    fetchLeague(chosen.id)
+      .then(async (lg) => {
+        if (stop) return;
+        setLeague(lg);
+        const pk = await fetchAllPicks(lg.standings.results.map((r) => r.entry), raw.gw);
+        if (!stop) setPicks(pk);
+      })
+      .catch((e) => { if (!stop) setErr(e instanceof Error ? e.message : String(e)); });
+    return () => { stop = true; };
+  }, [chosen?.id, raw.gw, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rows = useMemo(() => (league && picks && league.league.id === chosen?.id ? computeLeague(league, picks, raw, d) : null), [league, picks, raw, d, chosen?.id]);
+  if (!leagues.length) return null;
+
+  return (
+    <div style={{ marginTop: 18 }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <h3 style={{ margin: 0 }}>Mini-league</h3>
+        <select value={chosen?.id ?? ""} onChange={(e) => { setStored(Number(e.target.value)); setOpen(null); setPicks(null); }}>
+          {leagues.map((l) => <option key={l.id} value={l.id}>{l.name}{l.rank_count ? ` (${l.rank_count})` : ""}</option>)}
+        </select>
+      </div>
+      {err && <p style={{ color: "var(--bad)" }}>{err}</p>}
+      {!rows ? <p className="muted">Loading every manager's team…</p> : (
+        <div className="tablewrap">
+          <table className="t" style={{ width: "100%", marginTop: 6 }}>
+            <thead><tr><th className="r">#</th><th>Team</th><th className="r">GW</th><th className="r">Total</th><th className="r" title="Total before the gameweek plus the projected gameweek score">Projected</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const me = r.entry === raw.entry.id;
+                const move = r.startRank - r.rank;
+                return [
+                  <tr key={r.entry} onClick={() => r.score && setOpen(open === r.entry ? null : r.entry)} style={{ cursor: r.score ? "pointer" : undefined, background: me ? "var(--accent-soft)" : undefined }}>
+                    <td className="r num" style={{ whiteSpace: "nowrap" }}>
+                      {move !== 0 && <span style={{ color: move > 0 ? "var(--good)" : "var(--bad)", fontSize: 11, marginRight: 4 }}>{move > 0 ? "▲" : "▼"}{Math.abs(move)}</span>}
+                      <b>{r.rank}</b>
+                    </td>
+                    <td><b>{r.team}</b> <span className="faint" style={{ fontSize: 12 }}>{r.manager}</span>{r.score?.chip && <span className="chip" style={{ marginLeft: 6 }}>{CHIP_NAME[r.score.chip] ?? r.score.chip}</span>}</td>
+                    <td className="r num">{r.points ?? "–"}</td>
+                    <td className="r num"><b>{r.total}</b></td>
+                    <td className="r num muted">{r.projected != null ? fmt(r.projected, 0) : "–"}</td>
+                  </tr>,
+                  open === r.entry && r.score && (
+                    <tr key={`${r.entry}-pitch`}><td colSpan={5} style={{ padding: "8px 0" }}>
+                      <div style={{ maxWidth: 520, margin: "0 auto" }}><LivePitch score={r.score} caption={`${r.team}: ${r.score.points} pts${r.score.projected != null && !r.score.allDone ? ` · heading for about ${fmt(r.score.projected, 0)}` : ""}`} /></div>
+                    </td></tr>
+                  ),
+                ];
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {league?.standings.has_next && <p className="faint" style={{ fontSize: 12, margin: "4px 0 0" }}>The top 50 of {chosen?.rank_count ?? "this league's"} managers.</p>}
+    </div>
+  );
+}
+
 export default function LivePanel({ teamId }: { teamId: number }) {
   const { raw, score, rank, busy, err, load } = useLiveScore(teamId);
   // arriving from the Overview's shortcut (/fpl-transfer-planner#live): bring the panel into view once it has loaded
@@ -112,76 +195,87 @@ export default function LivePanel({ teamId }: { teamId: number }) {
       <div style={{ maxWidth: 560, margin: "10px auto 0" }}>
         <LivePitch score={score} caption={`GW${score.gw}: ${score.points} pts${score.projected != null && !score.allDone ? ` · heading for about ${fmt(score.projected, 0)}` : ""}`} />
       </div>
+      <MiniLeague raw={raw} />
     </div>
   );
 }
 
-/** Is the forecast's gameweek under way (deadline passed, not every match over)? Reads FPL's fixtures once a minute
- *  only after the deadline; null before the answer is known. */
-function useGameweekOn(): { on: boolean; fixtures: FplFixture[] } | null {
+/** The forecast's gameweek once its deadline has passed: FPL's fixtures and live points, every minute while a match
+ *  is still to finish (only while the tab is visible). null before the first answer. */
+function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null {
   const { d } = useApp();
   const gw = d.fc.deadline_gw;
-  const passed = Date.now() > new Date(d.fc.deadline_utc).getTime();
-  const [fx, setFx] = useState<FplFixture[] | null>(null);
+  const [v, setV] = useState<{ fixtures: FplFixture[]; live: FplLiveEl[] } | null>(null);
   useEffect(() => {
-    if (!passed) return;
-    let stop = false;
-    const get = () => fetch(`/api/fpl/fixtures/?event=${gw}`).then((r) => (r.ok ? r.json() : null)).then((x) => { if (!stop && x) setFx(x); }).catch(() => {});
+    let stop = false, done = false;
+    const get = async () => {
+      try {
+        const [fixtures, live] = await Promise.all([
+          fetch(`/api/fpl/fixtures/?event=${gw}`).then((r) => (r.ok ? r.json() : Promise.reject())),
+          fetch(`/api/fpl/event/${gw}/live/`).then((r) => (r.ok ? r.json() : Promise.reject())),
+        ]);
+        if (stop) return;
+        done = (fixtures as FplFixture[]).length > 0 && (fixtures as FplFixture[]).every(fixtureDone);
+        setV({ fixtures, live: live.elements });
+      } catch { /* keep the last answer */ }
+    };
     get();
-    const t = setInterval(() => { if (document.visibilityState === "visible") get(); }, REFRESH_MS);
+    const t = setInterval(() => { if (!done && document.visibilityState === "visible") get(); }, REFRESH_MS);
     return () => { stop = true; clearInterval(t); };
-  }, [gw, passed]);
-  if (!passed) return { on: false, fixtures: [] };
-  if (!fx) return null;
-  return { on: fx.length > 0 && !fx.every(fixtureDone), fixtures: fx };
+  }, [gw]);
+  return v;
 }
 
-/** Overview card while a gameweek is on: the imported team's live score, or a shortcut to import one. */
-export function LiveCard() {
+/** The Overview from the deadline until the next forecast: your live score and mini-league, and how the model is doing. */
+export function LiveOverview() {
   const { d } = useApp();
   const [imported] = useStored<ImportedTeam | null>("fpl:import", null);
-  const state = useGameweekOn();
-  if (!state?.on) return null;
+  const gwLive = useGameweekLive();
   const gw = d.fc.deadline_gw;
-  const inPlay = state.fixtures.filter(fixtureLive).length;
-  const open = () => go("squad", "#live");
-  if (!imported) {
-    return (
-      <section className="panel">
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h3 style={{ margin: 0 }}>Gameweek {gw} is on{inPlay > 0 && <LiveChip />}</h3>
-            <p className="sub" style={{ margin: "2px 0 0" }}>Import your FPL team on My squad to follow its score live, with bonus, substitutions and a projected final score.</p>
+  const fx = gwLive?.fixtures ?? [];
+  const inPlay = fx.filter(fixtureLive).length;
+  const allDone = fx.length > 0 && fx.every(fixtureDone);
+  const done = fx.filter(fixtureDone).length;
+  return (
+    <div className="grid" style={{ gap: 28 }}>
+      <header>
+        <div className="kicker">Gameweek {gw} · {allDone ? "finished" : inPlay ? `${inPlay} in play` : `${done} of ${fx.length || 10} matches played`}</div>
+        <h1>Gameweek {gw}{allDone ? ", final" : ", live"}{inPlay > 0 && <LiveChip />}</h1>
+        <p className="lede">{allDone ? `The next gameweek's forecast arrives soon after FPL confirms the scores.` : `Your score, your league and the model, as the matches play.`}</p>
+      </header>
+      {imported ? <LiveSummary teamId={imported.teamId} /> : (
+        <section className="panel">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <p className="sub" style={{ margin: 0 }}>Import your FPL team to follow its score and your mini-leagues live.</p>
+            <button className="btn primary" onClick={() => go("squad")}>Follow my team live →</button>
           </div>
-          <button className="btn primary" onClick={() => go("squad")}>Follow my team live →</button>
-        </div>
-      </section>
-    );
-  }
-  return <LiveSummary teamId={imported.teamId} onOpen={open} />;
+        </section>
+      )}
+      {gwLive && (
+        <section className="panel">
+          <h3 style={{ margin: "0 0 4px" }}>How the model is doing</h3>
+          <ModelLive fixtures={gwLive.fixtures} live={gwLive.live} />
+        </section>
+      )}
+    </div>
+  );
 }
 
-function LiveSummary({ teamId, onOpen }: { teamId: number; onOpen: () => void }) {
+function LiveSummary({ teamId }: { teamId: number }) {
   const { raw, score, rank, err } = useLiveScore(teamId);
-  if (err && !score) return null;
+  if (err && !score) return <section className="panel"><p style={{ color: "var(--bad)", margin: 0 }}>{err}</p></section>;
   if (!score || !raw) return null;
-  // the best and worst so far among the players who count
-  const counted = score.players.filter((p) => p.multiplier > 0);
-  const best = [...counted].sort((a, b) => b.points * b.multiplier - a.points * a.multiplier).slice(0, 3).filter((p) => p.points > 0);
-  const toCome = counted.filter((p) => p.status === "todo" || p.status === "playing").length;
   return (
     <section className="panel">
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <div>
-          <h3 style={{ margin: 0 }}>Your {titleOf(score, raw)}{score.anyLive && <LiveChip />}</h3>
-          <p className="sub" style={{ margin: "2px 0 0" }}>
-            {best.length > 0 && <>Leading the way: {best.map((p) => `${p.name} ${p.points * p.multiplier}`).join(", ")}. </>}
-            {toCome > 0 ? `${toCome} of your players still to play or playing.` : "All your players are done."}
-          </p>
-        </div>
-        <button className="btn primary" onClick={onOpen}>See it on the pitch →</button>
+      <div className="kpis">
+        <div className="kpi"><div className="v num">{score.points}</div><div className="l">your points{score.allDone ? "" : " now"}</div></div>
+        {!score.allDone && score.projected != null && <div className="kpi"><div className="v num">{fmt(score.projected, 0)}</div><div className="l">projected final ({score.lo}–{score.hi})</div></div>}
+        {rank?.nowRank != null && <div className="kpi"><div className="v num">{fmtRank(rank.nowRank)}<Move from={rank.startRank} to={rank.nowRank} /></div><div className="l">overall rank{score.allDone ? "" : " now"}</div></div>}
       </div>
-      <Kpis score={score} rank={rank} />
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn small" onClick={() => go("squad", "#live")}>See your team on the pitch →</button>
+      </div>
+      <MiniLeague raw={raw} />
     </section>
   );
 }
