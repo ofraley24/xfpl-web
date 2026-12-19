@@ -159,6 +159,21 @@ function finishCard() {
     return `<circle cx="${x(r.xg)}" cy="${y(r.g)}" r="${h ? 11 : 9}" fill="${h ? ACCENT : BLUE}" stroke="${BG}" stroke-width="2.5"/>
       ${label(r, h)}`;
   }).join("");
+  // greedy label placement: try right, left, above, below each named dot; skip a spot that overlaps a placed label
+  const labels = () => {
+    const placed = [], out = [];
+    for (const r of rows.filter((x) => named.includes(x.id)).sort((a, b) => b.pts - a.pts)) {
+      const cx = sx(r.xp), cy = sy(r.pts), w = r.name.length * 9.6, h = 20;
+      const spots = [[cx + 12, cy - 10, "start"], [cx - 12 - w, cy - 10, "end"], [cx - w / 2, cy - 34, "middle"], [cx - w / 2, cy + 14, "middle"]];
+      const fits = ([x0, y0]) => x0 >= L && x0 + w <= W - R && !placed.some((b) => x0 < b[0] + b[2] && b[0] < x0 + w && y0 < b[1] + b[3] && b[1] < y0 + h);
+      const sp = spots.find(fits) ?? spots[0];
+      placed.push([sp[0], sp[1], w, h]);
+      const tx = sp[2] === "start" ? sp[0] : sp[2] === "end" ? sp[0] + w : sp[0] + w / 2;
+      out.push(`<circle cx="${cx}" cy="${sy(r.pts + jit(r.id) * 0.6)}" r="6" fill="${BLUE}" stroke="${BG}" stroke-width="1.5"/>
+        <text x="${tx}" y="${sp[1] + 15}" text-anchor="${sp[2]}" class="lb">${esc(r.name)}</text>`);
+    }
+    return out.join("");
+  };
   const svg = `<svg width="${W}" height="${H}" style="display:block">
     <style>.t{font:500 14px 'Libre Franklin';fill:${FAINT}} .ax{font:600 13px 'Libre Franklin';fill:${MUTE};letter-spacing:.07em}
       .lb{font:650 17px 'Libre Franklin';fill:${MUTE}} .lb.h{fill:${INK};font-size:19px}</style>
@@ -217,11 +232,29 @@ function scorecardCard() {
   const xMax = Math.max(8, Math.ceil(Math.max(...rows.map((r) => r.xp)))), yMax = Math.max(15, Math.ceil(Math.max(...rows.map((r) => r.pts)) / 5) * 5);
   const sx = (v) => L + (v / xMax) * (W - L - R), sy = (v) => H - B - (Math.max(v, -2) + 2) / (yMax + 2) * (H - T - B);
   const jit = (id) => ((id * 9301 + 49297) % 233280) / 233280 - 0.5;
-  const named = [...rows].sort((a, b) => (b.pts - b.xp) - (a.pts - a.xp)).slice(0, 3).map((r) => r.id)
-    .concat([...rows].sort((a, b) => b.xp - a.xp)[0].id);   // + the model's top pick
+  // named: the 6 biggest overperformers, the model's top 3 picks, and the 2 biggest shortfalls among xP 4.5+
+  const byGap = [...rows].sort((a, b) => (b.pts - b.xp) - (a.pts - a.xp));
+  const named = [...new Set([...byGap.slice(0, 6), ...[...rows].sort((a, b) => b.xp - a.xp).slice(0, 3),
+    ...byGap.filter((r) => r.xp >= 4.5).slice(-2)].map((r) => r.id))];
+  console.log(`scorecard labels: ${rows.filter((r) => named.includes(r.id)).map((r) => `${r.name} ${r.xp.toFixed(1)}/${r.pts}`).join(", ")}`);
+  // greedy label placement: try right, left, above, below each named dot; skip a spot that overlaps a placed label
+  const labels = () => {
+    const placed = [], out = [];
+    for (const r of rows.filter((x) => named.includes(x.id)).sort((a, b) => b.pts - a.pts)) {
+      const cx = sx(r.xp), cy = sy(r.pts), w = r.name.length * 9.6, h = 20;
+      const spots = [[cx + 12, cy - 10, "start"], [cx - 12 - w, cy - 10, "end"], [cx - w / 2, cy - 34, "middle"], [cx - w / 2, cy + 14, "middle"]];
+      const fits = ([x0, y0]) => x0 >= L && x0 + w <= W - R && !placed.some((b) => x0 < b[0] + b[2] && b[0] < x0 + w && y0 < b[1] + b[3] && b[1] < y0 + h);
+      const sp = spots.find(fits) ?? spots[0];
+      placed.push([sp[0], sp[1], w, h]);
+      const tx = sp[2] === "start" ? sp[0] : sp[2] === "end" ? sp[0] + w : sp[0] + w / 2;
+      out.push(`<circle cx="${cx}" cy="${sy(r.pts + jit(r.id) * 0.6)}" r="6" fill="${BLUE}" stroke="${BG}" stroke-width="1.5"/>
+        <text x="${tx}" y="${sp[1] + 15}" text-anchor="${sp[2]}" class="lb">${esc(r.name)}</text>`);
+    }
+    return out.join("");
+  };
   const svg = `<svg width="${W}" height="${H}" style="display:block">
     <style>.t{font:500 14px 'Libre Franklin';fill:${FAINT}} .ax{font:600 13px 'Libre Franklin';fill:${MUTE};letter-spacing:.07em}
-      .lb{font:650 17px 'Libre Franklin';fill:${INK}}</style>
+      .lb{font:650 17px 'Libre Franklin';fill:${INK};paint-order:stroke;stroke:${BG};stroke-width:5px;stroke-linejoin:round}</style>
     ${[...Array(Math.floor(yMax / 5) + 1).keys()].map((i) => i * 5).map((v) => `<line x1="${L}" x2="${W - R}" y1="${sy(v)}" y2="${sy(v)}" stroke="${RULE}"/>
       <text x="${L - 12}" y="${sy(v) + 5}" text-anchor="end" class="t">${v}</text>`).join("")}
     ${[...Array(xMax + 1).keys()].filter((v) => v % 2 === 0).map((v) => `<text x="${sx(v)}" y="${H - B + 24}" text-anchor="middle" class="t">${v}</text>`).join("")}
@@ -229,7 +262,7 @@ function scorecardCard() {
     ${rows.map((r) => `<circle cx="${sx(r.xp)}" cy="${sy(r.pts + jit(r.id) * 0.6)}" r="6" fill="${BLUE}" opacity="${r.minutes ? .45 : .2}" stroke="${BG}" stroke-width="1.5"/>`).join("")}
     <polyline fill="none" stroke="${ACCENT}" stroke-width="3" points="${bands.map((b) => `${sx(b.xp)},${sy(b.pts)}`).join(" ")}"/>
     ${bands.map((b) => `<circle cx="${sx(b.xp)}" cy="${sy(b.pts)}" r="7" fill="${ACCENT}" stroke="${BG}" stroke-width="2.5"/>`).join("")}
-    ${rows.filter((r) => named.includes(r.id)).map((r) => `<text x="${sx(r.xp) + (sx(r.xp) > W - 160 ? -12 : 12)}" y="${sy(r.pts) + 6}" text-anchor="${sx(r.xp) > W - 160 ? "end" : "start"}" class="lb">${esc(r.name)}</text>`).join("")}
+    ${labels()}
     <text x="${W - R}" y="${H - 4}" text-anchor="end" class="ax">FORECAST XP</text>
     <text x="${L - 12}" y="${T - 18}" class="ax">POINTS</text></svg>`;
   const kpi = (big, small, label) => `<div class="kpi"><div class="kv">${big}<small> v ${small}</small></div><div class="kl">${label}</div></div>`;
