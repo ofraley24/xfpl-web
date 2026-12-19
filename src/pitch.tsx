@@ -82,6 +82,8 @@ function LiveShirt({ p, bench }: { p: LivePlayer; bench?: string }) {
   const src = kitUrl(team, p.pos === "GKP");
   const pts = p.multiplier > 1 ? p.points * p.multiplier : p.points;
   const playing = p.status === "playing" && p.fixtures.some((f) => f.started && !fixtureDone(f));
+  // not kicked off yet: show the forecast's xP (times the captain's multiplier) instead of 0
+  const upcoming = p.status === "todo" && p.inForecast && p.minutes === 0;
   const title = [fp?.full_name ?? p.name, p.multiplier > 1 ? `${p.points} × ${p.multiplier}` : null,
     p.bonus > 0 ? `${p.bonus} bonus${p.bonusFinal ? "" : " (provisional)"}` : null, p.remXp > 0.05 ? `${fmt(p.remXp)} xP still to come` : null,
     p.subIn ? "came in automatically" : null, p.subOut ? "did not play: substituted" : null].filter(Boolean).join(" · ");
@@ -98,7 +100,9 @@ function LiveShirt({ p, bench }: { p: LivePlayer; bench?: string }) {
       </div>
       <div className="nm">{p.name}</div>
       <div className="info">
-        <b className="num">{pts}</b>{p.bonus > 0 && <span style={{ opacity: 0.8 }}> ({p.bonusFinal ? "" : "~"}{p.bonus}b)</span>} {liveMatch(p, d.teams)}
+        {upcoming
+          ? <><b className="num" style={{ fontStyle: "italic", opacity: 0.85 }}>{fmt(p.remXp * Math.max(1, p.multiplier))}</b><span style={{ opacity: 0.7 }}> xP</span></>
+          : <><b className="num">{pts}</b>{p.bonus > 0 && <span style={{ opacity: 0.8 }}> ({p.bonusFinal ? "" : "~"}{p.bonus}b)</span>}</>} {liveMatch(p, d.teams)}
       </div>
     </div>
   );

@@ -9,6 +9,7 @@
 // - Bench Boost: all 15 count and nobody is substituted.
 
 import type { Derived } from "./data";
+import { convolve, quantile, scale, ZERO } from "./prob";
 import type { Player, Pos, PlayerFixture, Pmf } from "./types";
 
 // ---- FPL shapes (only the fields used) ----
@@ -104,6 +105,7 @@ export interface LivePlayer {
   fixtures: FplFixture[];
   remXp: number;          // expected points still to come (before the multiplier)
   remVar: number;
+  remPmf: Pmf;            // distribution of the points still to come (before the multiplier)
   inForecast: boolean;
 }
 
@@ -115,8 +117,9 @@ export interface LiveScore {
   transferCost: number;
   benchPoints: number;
   projected: number | null; // null when the forecast is for another gameweek
-  lo: number | null;        // ~80% range of the final score
+  lo: number | null;        // 80% range of the final score (10th-90th percentile of dist)
   hi: number | null;
+  dist: Pmf | null;         // distribution of the final score: points now plus everyone's points still to come
   fixturesDone: number;
   fixturesTotal: number;
   anyLive: boolean;
@@ -129,31 +132,48 @@ const pmfVar = (d: Pmf) => {
   return Math.max(0, m2 - m * m);
 };
 
+/** A whole-points distribution with this mean and variance, for the rest of a match in progress: a normal, discretised,
+ *  with what falls below 0 put on 0 (points still to come are rarely negative). An approximation, unlike the forecast's
+ *  own pmf used for matches not yet started. */
+function approxPmf(m: number, v: number): Pmf {
+  if (m < 0.05 || v < 0.01) return ZERO;
+  const sd = Math.sqrt(v), hi = Math.ceil(m + 4 * sd);
+  const cdf = (x: number) => 0.5 * (1 + erf((x - m) / (sd * Math.SQRT2)));
+  const p = Array.from({ length: hi + 1 }, (_, k) => (k === 0 ? cdf(0.5) : cdf(k + 0.5) - cdf(k - 0.5)));
+  const s = p.reduce((a, b) => a + b, 0);
+  return { lo: 0, p: p.map((x) => x / s) };
+}
+function erf(x: number) { // Abramowitz-Stegun 7.1.26
+  const s = Math.sign(x), a = Math.abs(x), t = 1 / (1 + 0.3275911 * a);
+  return s * (1 - ((((1.061405429 * t - 1.453152073) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-a * a));
+}
+
 /** Expected points (and variance) still to come in one fixture, from the forecast. */
-function remaining(f: FplFixture, pf: PlayerFixture | undefined, minutes: number): { xp: number; v: number } {
-  if (!pf || fixtureDone(f)) return { xp: 0, v: 0 };
+function remaining(f: FplFixture, pf: PlayerFixture | undefined, minutes: number): { xp: number; v: number; pmf: Pmf } {
+  if (!pf || fixtureDone(f)) return { xp: 0, v: 0, pmf: ZERO };
   const fullXp = pf.full?.xp ?? pf.xp;
   const pmf = pf.full?.pmf ?? pf.pmf;
   const v = pmf ? pmfVar(pmf) : 4 * fullXp;
-  if (!f.started) return { xp: fullXp, v };
+  if (!f.started) return { xp: fullXp, v, pmf: pmf ?? approxPmf(fullXp, v) };
   // In progress: the share of the match still to play. Points already scored are in FPL's total, so for a player who
   // is on (or has been on) the pitch, drop the appearance points his start-conditional xP includes.
   const left = Math.max(0, 90 - Math.min(f.minutes, 90)) / 90;
-  if (minutes > 0) return { xp: Math.max(0, (pf.xp_start ?? pf.xp) - 2) * left, v: v * left };
+  if (minutes > 0) { const xp = Math.max(0, (pf.xp_start ?? pf.xp) - 2) * left; return { xp, v: v * left, pmf: approxPmf(xp, v * left) }; }
   // Not on yet: chance he still comes on, given he did not start, times his xP as a substitute.
   const ps = pf.p_start ?? 0, pb = pf.p_sub ?? 0;
   const pOn = Math.min(1, pb / Math.max(0.05, 1 - ps));
-  return { xp: pOn * (pf.xp_sub ?? 1) * left, v: v * left * pOn };
+  const xp = pOn * (pf.xp_sub ?? 1) * left;
+  return { xp, v: v * left * pOn, pmf: approxPmf(xp, v * left * pOn) };
 }
 
 /** A player's expected points still to come this gameweek, over his team's fixtures. */
-function playerRemaining(p: Player, fx: FplFixture[], minutes: number): { xp: number; v: number } {
-  let xp = 0, v = 0;
+function playerRemaining(p: Player, fx: FplFixture[], minutes: number): { xp: number; v: number; pmf: Pmf } {
+  let xp = 0, v = 0, pmf = ZERO;
   for (const f of fx) {
     const r = remaining(f, p.fixtures.find((x) => x.fixture === f.id), minutes);
-    xp += r.xp; v += r.v;
+    xp += r.xp; v += r.v; pmf = convolve(pmf, r.pmf);
   }
-  return { xp, v };
+  return { xp, v, pmf };
 }
 
 const teamFixtures = (fixtures: FplFixture[]) => {
@@ -181,14 +201,14 @@ export function computeLive(raw: LiveRaw, d: Derived): LiveScore {
     if (team == null && le) fx = le.explain.map((x) => fxById.get(x.fixture)).filter((f): f is FplFixture => !!f);
     const status: Status = fx.length === 0 ? (team == null && minutes > 0 ? "done" : "blank")
       : fx.every(fixtureDone) ? "done" : fx.some(fixtureLive) ? "playing" : fx.some((f) => fixtureDone(f)) ? "playing" : "todo";
-    const { xp: remXp, v: remVar } = forecastGw && p ? playerRemaining(p, fx, minutes) : { xp: 0, v: 0 };
+    const { xp: remXp, v: remVar, pmf: remPmf } = forecastGw && p ? playerRemaining(p, fx, minutes) : { xp: 0, v: 0, pmf: ZERO };
     const pb = prov.get(pk.element) ?? 0;
     return {
       id: pk.element, name: p?.name ?? `#${pk.element}`, pos: p?.pos ?? POS_OF[pk.element_type] ?? "MID", team,
       slot: pk.position, counted: bboost || pk.position <= 11, multiplier: 0, captain: pk.is_captain, vice: pk.is_vice_captain,
       subIn: false, subOut: false, minutes, points: (le?.stats.total_points ?? 0) + pb, provBonus: pb, bonus: (le?.stats.bonus ?? 0) + pb,
       bonusFinal: fx.length > 0 && fx.every((f) => f.finished), status,
-      fixtures: fx, remXp, remVar, inForecast: !!p,
+      fixtures: fx, remXp, remVar, remPmf, inForecast: !!p,
     };
   });
 
@@ -225,17 +245,17 @@ export function computeLive(raw: LiveRaw, d: Derived): LiveScore {
   const done = fixtures.filter(fixtureDone).length;
   const allDone = fixtures.length > 0 && done === fixtures.length;
 
-  let projected: number | null = null, lo: number | null = null, hi: number | null = null;
+  // The final score: points now plus each counted player's points still to come, taken as independent (their
+  // distributions convolved, the captain's scaled). Automatic substitutions not yet certain are not modelled.
+  let projected: number | null = null, lo: number | null = null, hi: number | null = null, dist: Pmf | null = null;
   if (forecastGw || allDone) {
-    const rem = players.reduce((s, x) => s + x.remXp * x.multiplier, 0);
-    const v = players.reduce((s, x) => s + x.remVar * x.multiplier * x.multiplier, 0);
-    projected = points + rem;
-    const sd = Math.sqrt(v);
-    lo = Math.max(points, Math.round(projected - 1.2816 * sd));
-    hi = Math.round(projected + 1.2816 * sd);
+    projected = points + players.reduce((s, x) => s + x.remXp * x.multiplier, 0);
+    dist = players.filter((x) => x.multiplier > 0).reduce((acc, x) => convolve(acc, scale(x.remPmf, x.multiplier)), { lo: points, p: [1] } as Pmf);
+    lo = quantile(dist, 0.1);
+    hi = quantile(dist, 0.9);
   }
   return {
-    gw, chip: picks.active_chip, players, points, transferCost, benchPoints, projected, lo, hi,
+    gw, chip: picks.active_chip, players, points, transferCost, benchPoints, projected, lo, hi, dist,
     fixturesDone: done, fixturesTotal: fixtures.length, anyLive: fixtures.some(fixtureLive), allDone,
   };
 }
@@ -313,7 +333,8 @@ export interface LeagueRow {
   points: number | null;   // live gameweek points, after hits (null: picks unavailable)
   total: number;           // live total
   rank: number;            // live league rank
-  projected: number | null;
+  projected: number | null;   // projected total at the end of the gameweek
+  projectedRank: number | null; // league rank on projected totals
   score: LiveScore | null;
 }
 
@@ -334,11 +355,13 @@ export function computeLeague(league: FplLeague, picks: Map<number, FplPicks>, r
     return {
       entry: r.entry, team: r.entry_name, manager: r.player_name, startTotal, startRank: 0,
       points, total: score ? startTotal + score.points : r.total, rank: 0,
-      projected: score?.projected != null ? startTotal + score.projected : null, score,
+      projected: score?.projected != null ? startTotal + score.projected : null, projectedRank: null as number | null, score,
     };
   });
   const start = rankBy(rows, (r) => r.startTotal), now = rankBy(rows, (r) => r.total);
-  for (const r of rows) { r.startRank = start.get(r)!; r.rank = now.get(r)!; }
+  // projected rank: managers without a projection are ranked on their live total
+  const proj = rankBy(rows, (r) => r.projected ?? r.total);
+  for (const r of rows) { r.startRank = start.get(r)!; r.rank = now.get(r)!; r.projectedRank = proj.get(r)!; }
   return rows.sort((a, b) => a.rank - b.rank || b.total - a.total);
 }
 

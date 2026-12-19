@@ -7,6 +7,7 @@ import type { ImportedTeam } from "../fplTeam";
 import { CHIP_NAME, computeLeague, computeLive, fetchAllPicks, fetchLeague, fetchLive, fixtureDone, fixtureLive, fmtRank, overall, type FplFixture, type FplLeague, type FplLeagueRef, type FplLiveEl, type FplPicks, type LiveRaw, type LiveScore, type Overall } from "../live";
 import { LivePitch } from "../pitch";
 import { ModelLive } from "./ModelLive";
+import { atLeast } from "../prob";
 
 const REFRESH_MS = 60_000;
 
@@ -58,6 +59,56 @@ function Kpis({ score, rank }: { score: LiveScore; rank: Overall | null }) {
   );
 }
 
+/** Where the gameweek score can still end up: the distribution of the final score, points now plus every counted
+ *  player's points still to come (independent, captain scaled). Hover a bar for its chance. */
+function FinalDist({ score }: { score: LiveScore }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const dist = score.dist;
+  if (!dist || score.allDone || dist.p.length < 2) return null;
+  const pAt = (x: number) => dist.p[x - dist.lo] ?? 0;
+  // show the middle 99.5%
+  let a = dist.lo, b = dist.lo + dist.p.length - 1;
+  { let c = 0; for (let i = 0; i < dist.p.length; i++) { c += dist.p[i]; if (c > 0.0025) { a = dist.lo + i; break; } } }
+  { let c = 0; for (let i = dist.p.length - 1; i >= 0; i--) { c += dist.p[i]; if (c > 0.0025) { b = dist.lo + i; break; } } }
+  a = Math.min(a, score.points);
+  const xs = Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const W = 640, H = 150, M = { l: 8, r: 8, t: 22, b: 22 };
+  const bw = (W - M.l - M.r) / xs.length, top = Math.max(...xs.map(pAt));
+  const sx = (x: number) => M.l + (x - a) * bw, sy = (p: number) => H - M.b - (p / top) * (H - M.t - M.b);
+  const step = xs.length > 60 ? 10 : 5;
+  const mean = score.projected ?? 0;
+  const h = hover ?? Math.round(mean);
+  return (
+    <div style={{ marginTop: 14 }}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <h4 style={{ margin: 0 }}>Where GW{score.gw} could end</h4>
+        <span className="muted" style={{ fontSize: 12.5 }}>
+          <b style={{ color: "var(--text)" }}>{h}</b>{hover != null ? <> exactly {(100 * pAt(h)).toFixed(1)}% · {h} or more {Math.round(100 * atLeast(dist, h))}%</> : <> or more: {Math.round(100 * atLeast(dist, h))}% · 80% range {score.lo}–{score.hi}</>}
+        </span>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} onMouseLeave={() => setHover(null)}>
+        {xs.map((x) => {
+          const inRange = score.lo != null && score.hi != null && x >= score.lo && x <= score.hi;
+          return (
+            <g key={x} onMouseEnter={() => setHover(x)}>
+              <rect x={sx(x)} y={M.t} width={bw} height={H - M.t - M.b} fill="transparent" />
+              <rect x={sx(x) + 1} y={sy(pAt(x))} width={Math.max(1, bw - 2)} height={H - M.b - sy(pAt(x))} rx={Math.min(2, bw / 4)}
+                fill="var(--series-1)" opacity={hover === x ? 1 : inRange ? 0.85 : 0.35} />
+            </g>
+          );
+        })}
+        <line x1={M.l} x2={W - M.r} y1={H - M.b} y2={H - M.b} stroke="var(--line-strong)" />
+        {xs.filter((x) => x % step === 0).map((x) => <text key={x} x={sx(x) + bw / 2} y={H - 6} textAnchor="middle" style={{ fill: "var(--faint)", fontSize: 11 }}>{x}</text>)}
+        <line x1={sx(score.points) + bw / 2} x2={sx(score.points) + bw / 2} y1={M.t - 6} y2={H - M.b} stroke="var(--text)" strokeDasharray="3 3" />
+        <text x={sx(score.points) + bw / 2 + 4} y={M.t - 8} style={{ fill: "var(--muted)", fontSize: 11 }}>{score.points} now</text>
+        <line x1={sx(mean) + bw / 2} x2={sx(mean) + bw / 2} y1={M.t - 6} y2={H - M.b} stroke="var(--series-2)" strokeWidth={2} />
+        <text x={sx(mean) + bw / 2 + 4} y={M.t - 8} style={{ fill: "var(--muted)", fontSize: 11 }}>{fmt(mean, 0)} expected</text>
+      </svg>
+      <p className="faint" style={{ fontSize: 12, margin: "2px 0 0" }}>Points now plus each player's forecast distribution for what is left, treated as independent; brighter bars are the 80% range.</p>
+    </div>
+  );
+}
+
 /** Rank change against the pre-gameweek rank: green up, red down. */
 function Move({ from, to }: { from: number | null; to: number }) {
   const move = from != null ? from - to : 0;
@@ -85,6 +136,12 @@ function RankKpis({ score, rank }: { score: LiveScore; rank: Overall }) {
       )}
     </>
   );
+}
+
+/** Projected league position, with the move from the live position. */
+function ProjMove({ from, to }: { from: number; to: number }) {
+  const move = from - to;
+  return <>{move !== 0 && <span style={{ color: move > 0 ? "var(--good)" : "var(--bad)", fontSize: 11, marginRight: 4 }}>{move > 0 ? "▲" : "▼"}{Math.abs(move)}</span>}{to}</>;
 }
 
 /** The imported team's private classic leagues, for the picker; the default is the smallest with company (2-50 managers). */
@@ -137,7 +194,7 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
       {!rows ? <p className="muted">Loading every manager's team…</p> : (
         <div className="tablewrap">
           <table className="t" style={{ width: "100%", marginTop: 6 }}>
-            <thead><tr><th className="r">#</th><th>Team</th><th className="r">GW</th><th className="r">Total</th><th className="r" title="Total before the gameweek plus the projected gameweek score">Projected</th></tr></thead>
+            <thead><tr><th className="r">#</th><th>Team</th><th className="r">GW</th><th className="r" title="Projected gameweek score: points now plus expected points still to come">Proj GW</th><th className="r">Total</th><th className="r" title="Total before the gameweek plus the projected gameweek score">Proj total</th><th className="r" title="League position if every projection comes true, and the move from now">Proj #</th></tr></thead>
             <tbody>
               {rows.map((r) => {
                 const me = r.entry === raw.entry.id;
@@ -150,11 +207,13 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
                     </td>
                     <td><b>{r.team}</b> <span className="faint" style={{ fontSize: 12 }}>{r.manager}</span>{r.score?.chip && <span className="chip" style={{ marginLeft: 6 }}>{CHIP_NAME[r.score.chip] ?? r.score.chip}</span>}</td>
                     <td className="r num">{r.points ?? "–"}</td>
+                    <td className="r num muted">{r.score?.projected != null && !r.score.allDone ? fmt(r.score.projected, 0) : "–"}</td>
                     <td className="r num"><b>{r.total}</b></td>
                     <td className="r num muted">{r.projected != null ? fmt(r.projected, 0) : "–"}</td>
+                    <td className="r num" style={{ whiteSpace: "nowrap" }}>{r.projectedRank != null && r.projected != null ? <ProjMove from={r.rank} to={r.projectedRank} /> : "–"}</td>
                   </tr>,
                   open === r.entry && r.score && (
-                    <tr key={`${r.entry}-pitch`}><td colSpan={5} style={{ padding: "8px 0" }}>
+                    <tr key={`${r.entry}-pitch`}><td colSpan={7} style={{ padding: "8px 0" }}>
                       <div style={{ maxWidth: 520, margin: "0 auto" }}><LivePitch score={r.score} caption={`${r.team}: ${r.score.points} pts${r.score.projected != null && !r.score.allDone ? ` · heading for about ${fmt(r.score.projected, 0)}` : ""}`} /></div>
                     </td></tr>
                   ),
@@ -195,6 +254,7 @@ export default function LivePanel({ teamId }: { teamId: number }) {
       <div style={{ maxWidth: 560, margin: "10px auto 0" }}>
         <LivePitch score={score} caption={`GW${score.gw}: ${score.points} pts${score.projected != null && !score.allDone ? ` · heading for about ${fmt(score.projected, 0)}` : ""}`} />
       </div>
+      <FinalDist score={score} />
       <MiniLeague raw={raw} />
     </div>
   );
