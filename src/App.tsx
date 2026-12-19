@@ -8,6 +8,7 @@ import Events from "./views/Events";
 import Fixtures from "./views/Fixtures";
 import Squad from "./views/Squad";
 import Optimiser from "./views/Optimiser";
+import Live from "./views/Live";
 import Compare from "./views/Compare";
 import Stats from "./views/Stats";
 import Paper from "./views/Paper";
@@ -19,7 +20,7 @@ import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "
 const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: null, items: [["overview", "Overview"]] },
   { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
-  { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
+  { group: "My team", items: [["squad", "My squad"], ["live", "Live score"], ["optimiser", "Chip Optimiser"]] },
   { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
 ];
@@ -200,6 +201,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
           {route === "events" && <Events />}
           {route === "fixtures" && <Fixtures />}
           {route === "squad" && <Squad />}
+          {route === "live" && <Live />}
           {route === "optimiser" && <Optimiser />}
           {route === "stats" && <Stats />}
           {route === "compare" && <Compare />}

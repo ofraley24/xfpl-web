@@ -77,6 +77,8 @@ const ALLOWED = [
   /^\/api\/fpl\/entry\/\d{1,10}\/history\/$/,
   /^\/api\/fpl\/entry\/\d{1,10}\/transfers\/$/,
   /^\/api\/fpl\/entry\/\d{1,10}\/event\/\d{1,2}\/picks\/$/,
+  /^\/api\/fpl\/event\/\d{1,2}\/live\/$/,
+  /^\/api\/fpl\/fixtures\/$/,
 ];
 
 export default defineConfig({
