@@ -26,15 +26,17 @@ type Bin = { pred: number; obs: number; lo?: number; hi?: number; n: number };
  *  Defaults are for xP per start; `axis` relabels it (e.g. for probabilities on 0-1). */
 export function ReliabilityChart({ sets, axis }: {
   sets: { key: string; label: string; data: Bin[]; color: string }[];
-  axis?: { x: string; y: string; unit: string; digits: number; lo: number; hi: number };
+  axis?: { x: string; y: string; unit: string; digits: number; lo: number; hi: number; pad?: number };
 }) {
   const t = useTip();
   const W = 520, H = 360, M = { l: 46, r: 14, t: 12, b: 40 };
   const all = sets.flatMap((s) => s.data.flatMap((b) => [b.pred, b.lo ?? b.obs, b.hi ?? b.obs]));
   const lo = axis?.lo ?? Math.floor(Math.min(...all)), hi = axis?.hi ?? Math.ceil(Math.max(...all));
   const d = axis?.digits ?? 2;
-  const sx = (v: number) => M.l + ((v - lo) / (hi - lo)) * (W - M.l - M.r);
-  const sy = (v: number) => H - M.b - ((v - lo) / (hi - lo)) * (H - M.t - M.b);
+  // pad: extra room beyond lo..hi (share of the range) so dots at the ends are not cut by the frame
+  const pd = (axis?.pad ?? 0) * (hi - lo), a = lo - pd, z = hi + pd;
+  const sx = (v: number) => M.l + ((v - a) / (z - a)) * (W - M.l - M.r);
+  const sy = (v: number) => H - M.b - ((v - a) / (z - a)) * (H - M.t - M.b);
   const tk = ticks(lo, hi, 6);
   return (
     <div>
@@ -42,7 +44,7 @@ export function ReliabilityChart({ sets, axis }: {
         {tk.map((v) => <g key={v}><line x1={M.l} x2={W - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--line)" />
           <text x={M.l - 6} y={sy(v) + 4} textAnchor="end">{v}</text><text x={sx(v)} y={H - M.b + 16} textAnchor="middle">{v}</text></g>)}
         <line x1={sx(lo)} y1={sy(lo)} x2={sx(hi)} y2={sy(hi)} stroke="var(--faint)" strokeDasharray="5 4" />
-        <text x={sx(hi) - 4} y={sy(hi) + 14} textAnchor="end">actual = predicted</text>
+        <text x={W - M.r - 4} y={H - M.b - 8} textAnchor="end">dashed line: actual = predicted</text>
         <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle">{axis?.x ?? "predicted xP (mean of bin)"}</text>
         <text x={12} y={(M.t + H - M.b) / 2} textAnchor="middle" transform={`rotate(-90 12 ${(M.t + H - M.b) / 2})`}>{axis?.y ?? "actual points (mean of bin)"}</text>
         {sets.map((s, k) => s.data.map((b, i) => {

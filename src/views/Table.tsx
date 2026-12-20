@@ -246,7 +246,7 @@ export default function Table() {
           ))}</tbody>
         </table>
         <figure className="fig">
-          <ReliabilityChart axis={{ x: "predicted probability (mean of bin)", y: "share that happened", unit: "teams", digits: 2, lo: 0, hi: 1 }}
+          <ReliabilityChart axis={{ x: "predicted probability (mean of bin)", y: "share that happened", unit: "teams", digits: 2, lo: 0, hi: 1, pad: 0.05 }}
             sets={[
               { key: "releg", label: "Relegated", data: bt.reliability_k16.p_bottom3, color: "var(--accent)" },
               { key: "top4", label: "Top 4", data: bt.reliability_k16.p_top4, color: "var(--series-1)" },
