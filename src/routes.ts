@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "paper" | "record";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "table" | "paper" | "record";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -70,6 +70,13 @@ export const ROUTE_META: RouteMeta[] = [
     description: "Compare up to four FPL players side by side: expected points gameweek by gameweek over the range you pick.",
     h1: "Compare FPL players",
     summary: "Put up to four players side by side and see their expected points gameweek by gameweek.",
+  },
+  {
+    key: "table", path: "/premier-league-predicted-table",
+    title: "Premier League predicted table: title, top four and relegation chances · Quantitative FPL",
+    description: "The Premier League season simulated 10,000 times from xG-based team ratings: expected final points, title, top-four and relegation chances, backtested on 41 seasons.",
+    h1: "Predicted Premier League table",
+    summary: "The rest of the Premier League season played out 10,000 times from the model's attack and defence ratings: expected final points, an 80% range, and the chance of winning the title, finishing in the top four or going down. Backtested on 41 held-out seasons across Europe's top leagues.",
   },
   {
     key: "paper", path: "/fpl-expected-points-model",

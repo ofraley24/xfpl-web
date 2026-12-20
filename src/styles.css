@@ -383,3 +383,7 @@ details.tables summary { cursor: pointer; color: var(--muted); font-weight: 600;
 .follow-actions .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .follow-x { background: none; border: 0; color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px 0 6px; }
 .follow-x:hover { color: var(--text); }
+
+/* predicted table: dividers under 4th and 17th */
+.t tr.cut td { border-bottom: 1.5px dashed var(--faint); }
+.article h3 .no { color: var(--accent); margin-right: 8px; font-variant-numeric: tabular-nums; }

@@ -13,6 +13,7 @@ import Compare from "./views/Compare";
 import Stats from "./views/Stats";
 import Paper from "./views/Paper";
 import TrackRecord from "./views/TrackRecord";
+import Table from "./views/Table";
 import PlayerDrawer from "./views/PlayerDrawer";
 
 import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
@@ -21,7 +22,7 @@ const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: null, items: [["overview", "Overview"]] },
   { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
   { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
-  { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"]] },
+  { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"], ["table", "Predicted table"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
 ];
 export type Route = RouteKey;
@@ -202,6 +203,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
           {route === "optimiser" && <Optimiser />}
           {route === "stats" && <Stats />}
           {route === "compare" && <Compare />}
+          {route === "table" && <Table />}
           {route === "paper" && <Paper />}
           {route === "record" && <TrackRecord />}
           <FollowCard />
