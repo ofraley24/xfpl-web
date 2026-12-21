@@ -4,10 +4,10 @@ description: 620,000 shots say about 90% of a season's overperformance vanishes 
 date: 2026-12-21
 image: /blog/xg-overperformance-finishing/finishing-slope.png
 kicker: Deep dive
-draft: true
+draft: false
 ---
 
-Two braces on Saturday. Barnes scored 2 from 0.47 xG and is now the league's biggest xG overperformer (+2.8). Calvert-Lewin scored 2 from 2.56 xG, and over his career he's the worst finisher in my dataset of 620,000 shots. If you're choosing between them, the numbers say back Calvert-Lewin's chances, not Barnes' finishing. Here's why.
+If a player is overperforming their xG numbers, does that just mean they are good finishes and we can trust this will continue? By the eye test, the difference in outcome of a goal-scoring chance relies heaviliy on the player it falls to, so we should expect some large deviations in goals-xG that are consistant through time. Let's see if we can produce this sentiment here. 
 
 **TL;DR:** Finishing skill is real, but it is small and very slow to show. It takes about **425 non-penalty shots** before a player's goals minus xG is even half skill, and half luck. A forward takes 80–120 a season. Players in the top 10% for goals per xG in one season (1.60×) dropped to **1.03×** the next. Over whole careers a handful of players do stand out (Son, Messi, Kane at the top; Calvert-Lewin, Džeko, Gabriel Jesus at the bottom). Haaland and Salah, interestingly, finish almost exactly to their xG.
 
@@ -79,8 +79,4 @@ Selling Thiago because "he can't finish" or buying Barnes because "he's clinical
 - Players with 300+ shots are survivors. A bad finisher who got dropped never reaches 300 shots, so the career chart probably understates how wide the spread is.
 - League and era differences are treated as one pool.
 
-## Why I looked at this
 
-I run a projections model ([quantfpl.com](https://quantfpl.com)), and it has to decide how much to trust a hot streak. This analysis is the reason a player's goal projection barely moves when he scores three from 1.2 xG. The model builds his projection from shot volume and chance quality, and it shrinks his finishing almost all the way back to his xG. How that shrinkage is set is in the [method write-up](https://quantfpl.com/fpl-expected-points-model#player-talent).
-
-Happy to answer questions on the method, or to run a particular player.

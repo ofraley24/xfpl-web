@@ -4,10 +4,10 @@ description: Everyone scores more at home, but not equally: defenders gain most 
 date: 2026-12-21
 image: /blog/home-advantage-by-position/home-away-position.png
 kicker: Deep dive
-draft: true
+draft: false
 ---
 
-It's obviously well-known that home fixtures are generally good, so confirming that by statistical analysis won't shock anyone, but the breakdown by position and price band turned out more interesting than expected, and the more I dug, the more it made sense.
+It's obviously well-known that home fixtures are generally good for FPL players, so confirming that by statistical analysis won't shock anyone, but the breakdown by position and price band turned out more interesting than expected, and the more I dug, the more it made sense.
 
 **TL;DR:** Everyone scores more at home, about +0.4 points per 60-minute appearance overall. Defenders gain most relative to their usual score (+20%), at every price, because home teams keep about 7 percentage points more clean sheets whatever their quality. Premium mids (£8.1m+) gain the most in raw points (+0.91), because strong teams score a lot more at home and premium mids take a bigger share of those goals. Forwards gain about the same at every price (about +0.45), because a starting forward is his team's main goal threat whatever he costs. Keepers barely gain, because they make fewer saves at home. Nobody is a "home player": individual home/away splits are noise. And finishing doesn't improve at home either; home sides just get more chances.
 
@@ -62,19 +62,3 @@ For mids, both parts rise with price: a cheap mid takes 5% of his team's goals, 
 The premium mids' lead is bigger than the table alone suggests. Their goals are worth 5 points v 4 for a forward, they also pick up the clean-sheet point, and their scoring rises more in relative terms at home: 0.32 to 0.42 goals a game (+33%), while premium forwards go from 0.50 to 0.58 (+16%). Bonus follows the goals too (+0.18 for premium mids v +0.03 for premium forwards).
 
 Two bands don't fit neatly. £6.6–8.0m mids fall well short of their prediction, and premium forwards a bit short of theirs. Both have wide intervals (±0.23 and ±0.40), so I wouldn't read much into either.
-
-## Is anyone a "home player"?
-
-I also checked whether some players or teams have their own home/away pattern beyond the general effect. As far as I can tell, they don't:
-
-- A player's home-minus-away points split in one half of the data doesn't predict it in the other half (correlation about 0.00). For comparison, overall points per game repeats strongly (0.75).
-- A team's home/away split in one season doesn't predict the next (−0.10).
-- Among current players with 30+ starts at each venue, the spread of home/away splits is about what luck alone would produce.
-
-So if someone has done much better at home (Haaland +1.5, Semenyo +1.5, Palmer +1.3 points per game over their PL careers) or away (Gabriel and Kulusevski about −1), I'd treat that as noise. Give them the average home bump for their position and price, and nothing extra.
-
-## Why I looked at this
-
-I run a projections model ([quantfpl.com](https://quantfpl.com)), and it already builds home advantage into every fixture. This was mostly a sanity check on what that's worth in actual FPL points, and a chance to see where it comes from.
-
-I hope you found this somewhat interesting, and please let me know if you have any questions :)
