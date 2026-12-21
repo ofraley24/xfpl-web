@@ -17,7 +17,7 @@ export interface RouteMeta {
 export const ROUTE_META: RouteMeta[] = [
   {
     key: "overview", path: "/",
-    title: "Quantitative FPL · FPL expected points and points distributions for every player",
+    title: "Quantitative FPL",
     description: "A Fantasy Premier League points model: expected points and the full points distribution for every player and fixture, with a public track record against FPL's own forecasts.",
     h1: "Quantitative FPL",
     summary: "Forecasting points distributions to personalise your strategy. A Fantasy Premier League points model built from dynamic team-strength ratings, player talent separated from team quality, and every goal, assist, clean sheet and bonus point played out a thousand times per fixture. For every player and fixture: expected points (xP), the full points distribution, scoring-event probabilities, a squad optimiser and a gameweek-by-gameweek track record against FPL's own forecasts.",
