@@ -26,10 +26,11 @@ type Bin = { pred: number; obs: number; lo?: number; hi?: number; n: number };
  *  Defaults are for xP per start; `axis` relabels it (e.g. for probabilities on 0-1). */
 export function ReliabilityChart({ sets, axis }: {
   sets: { key: string; label: string; data: Bin[]; color: string }[];
-  axis?: { x: string; y: string; unit: string; digits: number; lo: number; hi: number; pad?: number };
+  axis?: { x: string; y: string; unit: string; digits: number; lo: number; hi: number; pad?: number; square?: boolean };
 }) {
   const t = useTip();
-  const W = 520, H = 360, M = { l: 46, r: 14, t: 12, b: 40 };
+  // square: equal scales on both axes (probabilities), so the diagonal is at 45 degrees
+  const M = { l: 46, r: 14, t: 12, b: 40 }, W = 520, H = axis?.square ? W - M.l - M.r + M.t + M.b : 360;
   const all = sets.flatMap((s) => s.data.flatMap((b) => [b.pred, b.lo ?? b.obs, b.hi ?? b.obs]));
   const lo = axis?.lo ?? Math.floor(Math.min(...all)), hi = axis?.hi ?? Math.ceil(Math.max(...all));
   const d = axis?.digits ?? 2;
@@ -40,7 +41,7 @@ export function ReliabilityChart({ sets, axis }: {
   const tk = ticks(lo, hi, 6);
   return (
     <div>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: 560, height: "auto" }} role="img" aria-label="Reliability diagram">
+      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: axis?.square ? 460 : 560, height: "auto" }} role="img" aria-label="Reliability diagram">
         {tk.map((v) => <g key={v}><line x1={M.l} x2={W - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--line)" />
           <text x={M.l - 6} y={sy(v) + 4} textAnchor="end">{v}</text><text x={sx(v)} y={H - M.b + 16} textAnchor="middle">{v}</text></g>)}
         <line x1={sx(lo)} y1={sy(lo)} x2={sx(hi)} y2={sy(hi)} stroke="var(--faint)" strokeDasharray="5 4" />
