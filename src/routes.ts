@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "table" | "paper" | "record";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "table" | "paper" | "record" | "blog";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -92,6 +92,13 @@ export const ROUTE_META: RouteMeta[] = [
     h1: "FPL model track record",
     summary: "Every forecast is archived before the deadline and scored afterwards, gameweek by gameweek, against FPL's own expected points.",
   },
+  {
+    key: "blog", path: "/blog",
+    title: "FPL deep dives: analysis from the Quantitative FPL model · Quantitative FPL",
+    description: "Long-form FPL analysis from the Quantitative FPL model: one topic at a time, in depth, with the numbers behind it.",
+    h1: "Deep dives",
+    summary: "Long-form FPL analysis from the model: one topic at a time, in depth, with the numbers behind it.",
+  },
 ];
 
 export const BY_KEY = new Map(ROUTE_META.map((r) => [r.key, r]));
@@ -102,6 +109,7 @@ const OLD_KEYS: Record<string, RouteKey> = { elite: "squad", risk: "squad", scat
 
 export function routeFromPath(pathname: string): RouteKey {
   const p = pathname.replace(/\.html$/, "").replace(/\/+$/, "") || "/";
+  if (p.startsWith("/blog/")) return "blog";   // a post: the Blog view reads its slug from the path
   return BY_PATH.get(p)?.key ?? "overview";
 }
 

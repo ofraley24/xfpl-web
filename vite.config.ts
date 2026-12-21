@@ -1,7 +1,8 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
+import { fmtDate, parsePost, slugFromFile, sortPosts, type Post } from "./src/blogParse";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -29,8 +30,26 @@ function pages(): Plugin {
     } catch { return null; }
   })();
   const CARD_PAGES = new Set(["overview", "planner", "events"]);
-  const render = (html: string, r: RouteMeta) => {
+  // Published blog posts (drafts are never built).
+  const posts: Post[] = existsSync("content/blog")
+    ? sortPosts(readdirSync("content/blog").filter((f) => f.endsWith(".md"))
+        .map((f) => parsePost(slugFromFile(f), readFileSync(`content/blog/${f}`, "utf8"))).filter((p) => !p.draft))
+    : [];
+  const render = (html: string, r: RouteMeta, post?: Post) => {
     const url = SITE + r.path;
+    if (post) {
+      const img = post.image ? (post.image.startsWith("http") ? post.image : SITE + post.image) : null;
+      if (img) {
+        html = setMeta(html, "property", "og:image", img);
+        html = setMeta(html, "property", "og:image:alt", post.title);
+        html = setMeta(html, "name", "twitter:image", img);
+      }
+      html = setMeta(html, "property", "og:type", "article");
+      const ld = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title,
+        description: post.description, datePublished: post.date, url, ...(img ? { image: img } : {}),
+        author: { "@type": "Organization", name: "Quantitative FPL", url: SITE + "/" } }).replace(/</g, "\\u003c");
+      html = html.replace("</head>", `  <script type="application/ld+json">${ld}</script>\n  </head>`);
+    }
     if (card && CARD_PAGES.has(r.key)) {
       html = setMeta(html, "property", "og:image", card.url);
       html = setMeta(html, "property", "og:image:alt", card.alt);
@@ -45,7 +64,12 @@ function pages(): Plugin {
     html = setMeta(html, "name", "twitter:title", r.title);
     html = setMeta(html, "name", "twitter:description", r.description);
     const links = ROUTE_META.map((o) => `<li><a href="${o.path}">${esc(o.h1)}</a></li>`).join("");
-    const summary = `<h1>${esc(r.h1)}</h1>\n        <p>${esc(r.summary)}</p>\n        <nav><ul>${links}</ul></nav>`;
+    const body = post
+      ? `<p>${fmtDate(post.date)}</p>\n        ${post.html}`
+      : r.key === "blog"
+        ? `<p>${esc(r.summary)}</p>\n        <ul>${posts.map((p) => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join("")}</ul>`
+        : `<p>${esc(r.summary)}</p>`;
+    const summary = `<h1>${esc(r.h1)}</h1>\n        ${body}\n        <nav><ul>${links}</ul></nav>`;
     const re = /<!--static-start-->[\s\S]*<!--static-end-->/;
     if (!re.test(html)) throw new Error("pages(): index.html has no <!--static-start--> ... <!--static-end--> block");
     return html.replace(re, `<!--static-start-->\n        ${summary}\n        <!--static-end-->`);
@@ -63,8 +87,16 @@ function pages(): Plugin {
         if (r.path === "/") index.source = html;
         else this.emitFile({ type: "asset", fileName: `${r.path.slice(1)}.html`, source: html });
       }
+      const blog = ROUTE_META.find((r) => r.key === "blog")!;
+      for (const p of posts) {
+        const r: RouteMeta = { ...blog, path: `/blog/${p.slug}`, title: `${p.title} · Quantitative FPL`, description: p.description, h1: p.title, summary: p.description };
+        this.emitFile({ type: "asset", fileName: `blog/${p.slug}.html`, source: render(base, r, p) });
+      }
       const today = new Date().toISOString().slice(0, 10);
-      const urls = ROUTE_META.map((r) => `  <url><loc>${SITE}${r.path}</loc><lastmod>${today}</lastmod></url>`).join("\n");
+      const urls = [
+        ...ROUTE_META.map((r) => `  <url><loc>${SITE}${r.path}</loc><lastmod>${today}</lastmod></url>`),
+        ...posts.map((p) => `  <url><loc>${SITE}/blog/${p.slug}</loc><lastmod>${p.date}</lastmod></url>`),
+      ].join("\n");
       this.emitFile({ type: "asset", fileName: "sitemap.xml",
         source: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n` });
     },

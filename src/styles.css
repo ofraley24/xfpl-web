@@ -387,3 +387,22 @@ details.tables summary { cursor: pointer; color: var(--muted); font-weight: 600;
 /* predicted table: dividers under 4th and 17th */
 .t tr.cut td { border-bottom: 1.5px dashed var(--faint); }
 .article h3 .no { color: var(--accent); margin-right: 8px; font-variant-numeric: tabular-nums; }
+
+/* ---- blog (deep dives): reuses .article; Markdown bodies get plain elements */
+.blog h1 { font-family: var(--display); font-size: 36px; line-height: 1.15; margin: 6px 0 10px; }
+.blog .lede { font-size: 19px; color: var(--muted); }
+.blog .post-list { list-style: none; padding: 0; margin: 24px 0 0; max-width: none; }
+.blog .post-list li { border-top: 1px solid var(--line); padding: 18px 0; margin: 0; }
+.blog .post-list a { color: inherit; text-decoration: none; display: block; }
+.blog .post-list h2 { border: 0; padding: 0; margin: 4px 0 6px; font-size: 24px; }
+.blog .post-list a:hover h2 { color: var(--accent); }
+.blog .post-list p { margin: 0; color: var(--muted); font-size: 17px; }
+.blog .post-body { margin-top: 24px; }
+.blog .post-body img { max-width: 100%; height: auto; display: block; margin: 18px 0; }
+.blog .post-body blockquote { margin: 0 0 14px; padding-left: 16px; border-left: 3px solid var(--accent); color: var(--muted); max-width: 66ch; }
+.blog .post-body table { font-family: var(--sans); font-size: 14px; border-collapse: collapse; margin: 8px 0 18px; display: block; max-width: 100%; overflow-x: auto; }
+.blog .post-body th, .blog .post-body td { border-bottom: 1px solid var(--line); padding: 6px 12px 6px 0; text-align: left; font-variant-numeric: tabular-nums; }
+.blog .post-body code { font-size: .88em; }
+.blog .post-body hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
+.blog .post-foot { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
+@media (max-width: 760px) { .blog h1 { font-size: 28px; } }

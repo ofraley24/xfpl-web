@@ -14,6 +14,7 @@ import Stats from "./views/Stats";
 import Paper from "./views/Paper";
 import TrackRecord from "./views/TrackRecord";
 import Table from "./views/Table";
+import Blog from "./views/Blog";
 import PlayerDrawer from "./views/PlayerDrawer";
 
 import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
@@ -24,6 +25,7 @@ const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
   { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"], ["table", "Predicted table"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
+  { group: "Read", items: [["blog", "Deep dives"]] },
 ];
 export type Route = RouteKey;
 
@@ -35,6 +37,17 @@ export function go(route: Route, hash = "") {
   if (window.location.pathname + window.location.hash !== url) window.history.pushState(null, "", url);
   window.dispatchEvent(new Event(NAV_EVENT));
 }
+
+// Client-side navigation to any path inside the app (a blog post, say).
+export function goPath(path: string) {
+  if (window.location.pathname + window.location.hash !== path) window.history.pushState(null, "", path);
+  window.dispatchEvent(new Event(NAV_EVENT));
+}
+export const onNavigate = (fn: () => void) => {
+  const evs = ["popstate", NAV_EVENT];
+  evs.forEach((t) => window.addEventListener(t, fn));
+  return () => evs.forEach((t) => window.removeEventListener(t, fn));
+};
 
 // Props for an in-app link: a real href (crawlable, opens in a new tab) that navigates without a reload on a plain click.
 export function linkTo(route: Route) {
@@ -67,6 +80,7 @@ function useRoute(): Route {
     return () => evs.forEach((t) => window.removeEventListener(t, on));
   }, []);
   useEffect(() => {
+    if (r === "blog") return;   // the Blog view sets each post's own title
     const m = BY_KEY.get(r)!;
     document.title = m.title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", m.description);
@@ -141,7 +155,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
     fullAvailable,
   };
   const deadline = new Date(d.fc.deadline_utc);
-  const narrow = route === "paper";
+  const narrow = route === "paper" || route === "blog";
   return (
     <AppCtx.Provider value={state}>
       <div className="mobile-bar">
@@ -206,6 +220,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
           {route === "table" && <Table />}
           {route === "paper" && <Paper />}
           {route === "record" && <TrackRecord />}
+          {route === "blog" && <Blog />}
           <FollowCard />
         </main>
       </div>
