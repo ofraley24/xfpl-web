@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 import { fmtDate, parsePost, slugFromFile, sortPosts, type Post } from "./src/blogParse";
+import { liveSummary, type SummaryData } from "./src/staticSummary";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -30,6 +31,9 @@ function pages(): Plugin {
     } catch { return null; }
   })();
   const CARD_PAGES = new Set(["overview", "planner", "events"]);
+  // This week's numbers for the static summaries (src/staticSummary.ts); a missing or unreadable file just leaves them out.
+  const readJson = (f: string) => { try { return JSON.parse(readFileSync(`public/data/${f}`, "utf8")); } catch { return null; } };
+  const data: SummaryData = { forecast: readJson("forecast.json"), track: readJson("track_record.json"), table: readJson("league_table.json") };
   // Published blog posts (drafts are never built).
   const posts: Post[] = existsSync("content/blog")
     ? sortPosts(readdirSync("content/blog").filter((f) => f.endsWith(".md"))
@@ -69,7 +73,8 @@ function pages(): Plugin {
       : r.key === "blog"
         ? `<p>${esc(r.summary)}</p>\n        <ul>${posts.map((p) => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join("")}</ul>`
         : `<p>${esc(r.summary)}</p>`;
-    const summary = `<h1>${esc(r.h1)}</h1>\n        ${body}\n        <nav><ul>${links}</ul></nav>`;
+    const live = post ? "" : liveSummary(r.key, data);
+    const summary = `<h1>${esc(r.h1)}</h1>\n        ${body}${live ? `\n        ${live}` : ""}\n        <nav><ul>${links}</ul></nav>`;
     const re = /<!--static-start-->[\s\S]*<!--static-end-->/;
     if (!re.test(html)) throw new Error("pages(): index.html has no <!--static-start--> ... <!--static-end--> block");
     return html.replace(re, `<!--static-start-->\n        ${summary}\n        <!--static-end-->`);
