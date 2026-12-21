@@ -103,6 +103,21 @@ function pages(): Plugin {
   };
 }
 
+// Drafts must not ship: src/blog.ts imports every content/blog/*.md, so in a build a draft's file becomes "" (skipped).
+function dropDrafts(): Plugin {
+  return {
+    name: "xfpl-drop-drafts",
+    apply: "build",
+    enforce: "pre",
+    load(id) {
+      const m = /[\\/]content[\\/]blog[\\/][^\\/]+\.md\?raw$/.exec(id.replace(/\\/g, "/"));
+      if (!m) return null;
+      const file = id.split("?")[0];
+      return /^draft:\s*true\s*$/m.test(readFileSync(file, "utf8").split(/\n---/)[0]) ? 'export default ""' : null;
+    },
+  };
+}
+
 // Local development mirror of functions/api/fpl/[[path]].ts: the same read-only allow-list of public team endpoints.
 const ALLOWED = [
   /^\/api\/fpl\/entry\/\d{1,10}\/$/,
@@ -115,7 +130,7 @@ const ALLOWED = [
 ];
 
 export default defineConfig({
-  plugins: [react(), pages()],
+  plugins: [dropDrafts(), react(), pages()],
   base: "/",   // absolute asset URLs: pages live at /<slug> paths
   server: {
     proxy: {
