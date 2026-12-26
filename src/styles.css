@@ -238,3 +238,37 @@ main > .grid > .panel:first-child .sub { font-family: var(--serif); font-size: 1
 .newsbox b { color: var(--text); }
 a.btn { display: inline-block; text-decoration: none; color: var(--text); }
 a.btn.primary { color: var(--accent-ink); }
+
+/* ---- phone app: tab bar, safe areas (notch, home indicator), notices */
+.tabbar { display: none; }
+.btn.install { width: 100%; }
+.install-steps { margin: 8px 0 0; line-height: 1.45; }
+.notice { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 35; width: max-content;
+  max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 10px; background: var(--panel); border: 1px solid var(--line-strong);
+  border-radius: 10px; box-shadow: var(--shadow); padding: 8px 12px; font-size: 13px; }
+@media (max-width: 1000px) {
+  :root { --tabbar: calc(56px + env(safe-area-inset-bottom)); }
+  .tabbar { position: fixed; inset: auto 0 0 0; z-index: 38; height: var(--tabbar); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: var(--bg); border-top: 1px solid var(--line); }
+  .tabbar button { border: 0; background: none; padding: 6px 0 4px; display: grid; justify-items: center; align-content: center; gap: 3px;
+    font-size: 11px; font-weight: 600; color: var(--muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .tabbar button.on { color: var(--accent); }
+  .tabbar button:focus-visible { outline-offset: -3px; }
+  .tabbar svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .mobile-bar { padding: calc(10px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 10px calc(16px + env(safe-area-inset-left)); }
+  main { padding: 18px calc(16px + env(safe-area-inset-right)) calc(var(--tabbar) + 32px) calc(16px + env(safe-area-inset-left)); }
+  .side { left: auto; right: 0; width: min(300px, 86vw); height: auto; transform: translateX(100%); visibility: hidden; transition: transform .2s, visibility .2s;
+    border-right: 0; border-left: 1px solid var(--line); padding: calc(22px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) 16px; }
+  .side.open { visibility: visible; }
+  .side .nav-item { padding: 10px; }
+  .drawer { padding: calc(22px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) 18px; overscroll-behavior: contain; }
+  .drawer .close { top: calc(12px + env(safe-area-inset-top)); padding: 8px 12px; }
+  .notice { bottom: calc(var(--tabbar) + 10px); }
+}
+@media (max-width: 600px) {
+  table.t th, table.t td { padding: 7px 5px; }
+  table.t th { white-space: normal; vertical-align: bottom; }
+}
+/* iOS zooms the page when a field with text under 16px is focused */
+@media (pointer: coarse) { input[type="text"], input[type="number"], select { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .side { transition: none; } }

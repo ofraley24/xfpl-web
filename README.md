@@ -30,6 +30,17 @@ with `XFPL_PAGES_PROJECT` / `XFPL_SITE_URL`.
 `npm run sync-data` copies the newest `forecast_*.json` (override the folder with `XFPL_FORECASTS=...`). Forecast files
 are data, not code: `public/data/*.json` is gitignored.
 
+## Phone app (installable site)
+
+The site installs as an app: on Android, **More → Get the app**; on iPhone, Share → Add to Home Screen. `npm run deploy` updates the
+app and the site together.
+
+- `pwa/sw.js` is the service worker; the build fills in its file list and writes `dist/sw.js`. Data files are network first with the last
+  saved copy as fallback, so a weekly refresh shows up without a new worker. Team imports always go to the network.
+- `src/pwa.tsx` has the install button and the "offline" / "new forecast" notice. The worker runs only in a production build
+  (`npm run build && npm run preview`), not in `npm run dev`.
+- The home-screen app on iPhone has separate storage from Safari, so the team has to be imported once in the app.
+
 ## What's in it
 
 Single-hue green table shading, no club colours. Editorial design (serif display, paper-and-ink palette with light and dark modes, validated chart colours), a sidebar

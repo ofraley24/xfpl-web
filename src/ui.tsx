@@ -129,8 +129,8 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20 }: { pmf: {
   const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");
   const ticks = [0, 2, 5, ...Array.from({ length: Math.floor(maxPts / 5) }, (_, k) => 5 * (k + 2))].filter((x) => x >= lo && x <= maxPts);
   return (
-    <span style={{ display: "inline-block", position: "relative" }}>
-      <svg width={width} height={height + 14} role="img" aria-label="points distribution" onMouseLeave={() => setHover(null)}>
+    <span style={{ display: "inline-block", position: "relative", maxWidth: "100%" }}>
+      <svg width={width} height={height + 14} viewBox={`0 0 ${width} ${height + 14}`} style={{ maxWidth: "100%" }} role="img" aria-label="points distribution" onMouseLeave={() => setHover(null)}>
         {vals.map((v, i) => {
           const x = lo + i;
           const h = (v / top) * height;

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
+import { ForecastNotice, InstallCard, loadForecast } from "./pwa";
 import type { XpMode } from "./types";
-import type { Forecast } from "./types";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
 import Strategies from "./views/Strategies";
@@ -24,6 +24,13 @@ const NAV: { group: string | null; items: [string, string][] }[] = [
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
 ];
 const ROUTES = new Set(NAV.flatMap((g) => g.items.map(([k]) => k)));
+// the phone tab bar: the pages used every week; everything else is behind More
+const TABS: [string, string, string][] = [
+  ["overview", "Overview", "M4 11 12 4l8 7v9h-5v-6H9v6H4z"],
+  ["planner", "Projections", "M5 20v-7M12 20V5M19 20v-10"],
+  ["squad", "My squad", "M8 4 3 7l2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-7 2-8 0z"],
+  ["fixtures", "Fixtures", "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5"],
+];
 // old bookmarks: pages that were merged into another
 const ALIASES: Record<string, string> = { elite: "risk" };
 export type Route = string;
@@ -49,16 +56,16 @@ function useRoute(): Route {
 
 export default function App() {
   const [d, setD] = useState<Derived | null>(null);
+  const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    fetch("./data/forecast.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((fc: Forecast) => setD(derive(fc)))
+    loadForecast()
+      .then(({ fc, saved: s }) => { setSaved(s); setD(derive(fc)); })
       .catch((e) => setErr(String(e)));
   }, []);
   if (err) return <main><div className="panel">Could not load <code>data/forecast.json</code> ({err}). Run <code>npm run sync-data</code>.</div></main>;
   if (!d) return <main><div className="muted">Loading forecast…</div></main>;
-  return <Loaded d={d} />;
+  return <><Loaded d={d} /><ForecastNotice generated={d.fc.generated_utc} saved={saved} /></>;
 }
 
 function Countdown({ iso }: { iso: string }) {
@@ -68,6 +75,23 @@ function Countdown({ iso }: { iso: string }) {
   if (ms <= 0) return <span className="countdown">deadline passed</span>;
   const d = Math.floor(ms / 86_400_000), h = Math.floor((ms % 86_400_000) / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
   return <span className="countdown">{d > 0 ? `${d}d ` : ""}{h}h {String(m).padStart(2, "0")}m</span>;
+}
+
+/** The open player card. It adds a history entry, so the phone's back button or swipe closes the card, not the page. */
+function usePlayerCard() {
+  const [open, setOpen] = useState<number | null>(null);
+  const pushed = useRef(false);
+  useEffect(() => {
+    const shut = () => { pushed.current = false; setOpen(null); };   // back, or a link to another page
+    window.addEventListener("popstate", shut);
+    return () => window.removeEventListener("popstate", shut);
+  }, []);
+  const show = useCallback((id: number) => {
+    if (!pushed.current) { window.history.pushState({ player: id }, ""); pushed.current = true; }
+    setOpen(id);
+  }, []);
+  const close = useCallback(() => { if (pushed.current) window.history.back(); else setOpen(null); }, []);
+  return { open, show, close };
 }
 
 function Loaded({ d: d0 }: { d: Derived }) {
@@ -82,12 +106,19 @@ function Loaded({ d: d0 }: { d: Derived }) {
   const [compare, setCompare] = useStored<number[]>("compare", []);
   const [squad, setSquad] = useStored<number[]>("squad", []);
   const [bank, setBank] = useStored<number>("bank", 0);
-  const [open, setOpen] = useState<number | null>(null);
+  const { open, show, close } = usePlayerCard();
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useStored<"auto" | "light" | "dark">("theme", "auto");
   useEffect(() => {
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
+    // the phone's status bar takes the page colour
+    const dark = window.matchMedia("(prefers-color-scheme: dark)");
+    const paint = () => document.querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+    paint();
+    dark.addEventListener("change", paint);
+    return () => dark.removeEventListener("change", paint);
   }, [theme]);
   useEffect(() => setMenu(false), [route]);
 
@@ -102,7 +133,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
       const k = fixtureKey(pid, fx);
       setExcluded((old) => (old.includes(k) ? old.filter((x) => x !== k) : [...old, k]));
     },
-    openPlayer: setOpen,
+    openPlayer: show,
     compare,
     toggleCompare: (id) => setCompare((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-4))),
     squad: squad.filter((id) => d.byId.has(id)),
@@ -118,7 +149,6 @@ function Loaded({ d: d0 }: { d: Derived }) {
   return (
     <AppCtx.Provider value={state}>
       <div className="mobile-bar">
-        <button className="btn small" onClick={() => setMenu(true)} aria-label="Open menu">☰</button>
         <span className="wordmark">Quantitative <i>FPL</i></span>
         <span className="spacer" />
         <span className="muted" style={{ fontSize: 12 }}>GW{d.fc.deadline_gw} · <Countdown iso={d.fc.deadline_utc} /></span>
@@ -143,6 +173,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
             ))}
           </nav>
           <div className="side-foot">
+            <InstallCard />
             <div>
               <div className="nav-label" style={{ margin: "0 0 2px" }}>Gameweek {d.fc.deadline_gw} deadline</div>
               <div>{deadline.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
@@ -185,7 +216,18 @@ function Loaded({ d: d0 }: { d: Derived }) {
           {route === "record" && <TrackRecord />}
         </main>
       </div>
-      {open !== null && d.byId.has(open) && <PlayerDrawer id={open} onClose={() => setOpen(null)} />}
+      <nav className="tabbar" aria-label="Main pages">
+        {TABS.map(([k, label, icon]) => (
+          <button key={k} className={route === k && !menu ? "on" : ""} aria-current={route === k ? "page" : undefined}
+            onClick={() => { setMenu(false); if (route === k) window.scrollTo({ top: 0, behavior: "smooth" }); else go(k); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon} /></svg>{label}
+          </button>
+        ))}
+        <button className={menu || !TABS.some(([k]) => k === route) ? "on" : ""} aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>More
+        </button>
+      </nav>
+      {open !== null && d.byId.has(open) && <PlayerDrawer id={open} onClose={close} />}
     </AppCtx.Provider>
   );
 }
