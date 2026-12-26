@@ -105,7 +105,7 @@ function Result({ squad, xi, value, variance, base }: { squad: Player[]; xi: Pla
       </div>
       <div className="tablewrap">
         <table className="t">
-          <thead><tr><th>Player</th><th>Team</th><th className="r">£m</th><th className="r" title={XP_TITLE[mode]}>xP</th><th className="r">xP/£m</th><th></th></tr></thead>
+          <thead><tr><th className="who">Player</th><th>Team</th><th className="r">£m</th><th className="r" title={XP_TITLE[mode]}>xP</th><th className="r">xP/£m</th><th></th></tr></thead>
           <tbody>
             {POSITIONS.flatMap((pos) => squad.filter((p) => p.pos === pos)
               .sort((a, b) => Number(xi.includes(b)) - Number(xi.includes(a)) || rangeXp(b, from, to, excluded) - rangeXp(a, from, to, excluded)))
@@ -113,7 +113,7 @@ function Result({ squad, xi, value, variance, base }: { squad: Player[]; xi: Pla
                 const v = rangeXp(p, from, to, excluded);
                 return (
                   <tr key={p.id} style={{ opacity: xi.includes(p) ? 1 : 0.6 }}>
-                    <td><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
+                    <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
                     <td><TeamShort id={p.team} /></td>
                     <td className="r num">{fmt(p.price)}</td>
                     <td className="r num"><b>{fmt(v)}</b></td>

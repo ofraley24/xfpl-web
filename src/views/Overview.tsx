@@ -4,6 +4,7 @@ import { fmt, pct, useApp, useStored, XP_LABEL } from "../data";
 import { useJson } from "../evidence";
 import { atLeast } from "../prob";
 import { AIM_BUTTON, ClsChip, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, signed, TEMPLATE_EO, type Aim, type Field, type Row } from "../strategy";
+import { usePhone } from "../phone";
 import type { Player, Pmf } from "../types";
 import { PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
 import type { Elite } from "./EliteTable";
@@ -13,6 +14,7 @@ const DIFF_EO = 0.1;   // a differential: owned (effectively) by under 10% of th
 export default function Overview() {
   const { d, excluded, mode, squad } = useApp();
   const { v: el } = useJson<Elite>("./data/elite_ownership.json");
+  const phone = usePhone();
   const gw = d.fc.deadline_gw;
   // the same stored choices as Transfer Strategies, so the situation set here carries over
   const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
@@ -38,10 +40,10 @@ export default function Overview() {
   const stale = el && el.gw < gw;
   const Owned = ({ p }: { p: Player }) => (owned.has(p.id) ? <span className="chip" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>owned</span> : null);
   const Who = ({ r }: { r: Row }) => (
-    <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /><Owned p={r.p} /></div>
+    <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /><Owned p={r.p} /></div>
       <div className="faint" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}><TeamShort id={r.p.team} /> · {opp(r.p)} · £{fmt(r.p.price)}m</div></td>
   );
-  const Mini = ({ r }: { r: Row }) => <td style={{ paddingTop: 2, paddingBottom: 0 }}><PmfBars pmf={r.pm} width={96} height={20} maxPts={20} /></td>;
+  const Mini = ({ r }: { r: Row }) => <td style={{ paddingTop: 2, paddingBottom: 0 }}><PmfBars pmf={r.pm} width={phone ? 72 : 96} height={20} maxPts={20} /></td>;
   const pickTitle = aim === "protect" ? "Template to cover" : aim === "steady" ? "10 steady differentials" : aim === "chase" ? "10 punts" : "10 differentials";
   const pickNote = aim === "protect" ? `${Math.round(100 * TEMPLATE_EO)}%+ EO in the ${fieldName}, by the expected points you lose to them without him`
     : `under ${Math.round(100 * DIFF_EO)}% EO in the ${fieldName}${squad.length ? ", not in your squad" : ""}, ${aim === "chase" ? "by P(10+) × (1 − EO)" : "by expected gain on the field"}`;
@@ -80,7 +82,7 @@ export default function Overview() {
             <h3 style={{ margin: 0 }}>Top 10, gameweek {gw}</h3><span className="metric-note">xP · {XP_LABEL[mode]}</span>
           </div>
           <div style={{ overflowX: "auto" }}><table className="plain" style={{ marginTop: 6 }}>
-            <thead><tr><th></th><th>Player</th><th className="r">xP</th><th className="r">EO</th><th>Distribution</th></tr></thead>
+            <thead><tr><th></th><th className="who">Player</th><th className="r">xP</th><th className="r">EO</th><th>Distribution</th></tr></thead>
             <tbody>{top.map((r, i) => (
               <tr key={r.p.id}><td className="faint num" style={{ width: 18, paddingRight: 0 }}>{i + 1}</td><Who r={r} />
                 <td className="r serif" style={{ fontSize: 18, fontWeight: 600 }}>{fmt(r.xp)}</td><td className="r num">{fmt(100 * r.eo, 0)}%</td><Mini r={r} /></tr>
@@ -94,7 +96,7 @@ export default function Overview() {
           </div>
           {picks.length ? (
             <div style={{ overflowX: "auto" }}><table className="plain" style={{ marginTop: 6 }}>
-              <thead><tr><th>Player</th><th>Risk</th><th className="r">xP</th><th className="r">EO</th>{aim === "protect" && <th className="r" title="xP × EO: expected points the field scores on him">Cost</th>}<th className="r" title="Chance of 10+ points">P(10+)</th><th>Distribution</th></tr></thead>
+              <thead><tr><th className="who">Player</th><th>Risk</th><th className="r">xP</th><th className="r">EO</th>{aim === "protect" && <th className="r" title="xP × EO: expected points the field scores on him">Cost</th>}<th className="r" title="Chance of 10+ points">P(10+)</th><th>Distribution</th></tr></thead>
               <tbody>{picks.map((r) => (
                 <tr key={r.p.id}><Who r={r} /><td><ClsChip c={r.cls} short /></td><td className="r num"><b>{fmt(r.xp)}</b></td><td className="r num">{fmt(100 * r.eo, 0)}%</td>
                   {aim === "protect" && <td className="r num">{fmt(r.cover, 2)}</td>}<td className="r num">{pct(r.haul)}</td><Mini r={r} /></tr>

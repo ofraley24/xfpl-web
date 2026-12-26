@@ -2,6 +2,7 @@ import { Tooltip } from "./Tooltip";
 // Figures for the method pages. Thin marks, recessive axes, direct labels, a hover layer on every mark.
 import { useState, type ReactNode } from "react";
 import type { Ratio } from "./evidence";
+import { usePhone } from "./phone";
 
 type Tip = { x: number; y: number; body: ReactNode } | null;
 function useTip() {
@@ -29,7 +30,8 @@ export function ReliabilityChart({ sets, axis }: {
   axis?: { x: string; y: string; unit: string; digits: number; lo: number; hi: number };
 }) {
   const t = useTip();
-  const W = 520, H = 360, M = { l: 46, r: 14, t: 12, b: 40 };
+  const phone = usePhone();
+  const W = phone ? 360 : 520, H = phone ? 320 : 360, M = { l: 46, r: 14, t: 12, b: 40 };
   const all = sets.flatMap((s) => s.data.flatMap((b) => [b.pred, b.lo ?? b.obs, b.hi ?? b.obs]));
   const lo = axis?.lo ?? Math.floor(Math.min(...all)), hi = axis?.hi ?? Math.ceil(Math.max(...all));
   const d = axis?.digits ?? 2;
@@ -65,7 +67,8 @@ export function ReliabilityChart({ sets, axis }: {
 /** Randomised PIT histogram: flat at 1 means the predictive distributions are calibrated. */
 export function PitChart({ hist, color }: { hist: number[]; color: string }) {
   const t = useTip();
-  const W = 460, H = 220, M = { l: 40, r: 10, t: 12, b: 36 };
+  const phone = usePhone();
+  const W = phone ? 360 : 460, H = 220, M = { l: 40, r: 10, t: 12, b: 36 };
   const top = Math.max(1.4, ...hist);
   const bw = (W - M.l - M.r) / hist.length;
   const sy = (v: number) => H - M.b - (v / top) * (H - M.t - M.b);
@@ -81,7 +84,7 @@ export function PitChart({ hist, color }: { hist: number[]; color: string }) {
         <line x1={M.l} x2={W - M.r} y1={sy(1)} y2={sy(1)} stroke="var(--text)" strokeDasharray="5 4" />
         <text x={W - M.r} y={sy(1) - 6} textAnchor="end">ideal</text>
         {[0, 0.5, 1].map((v) => <text key={`x${v}`} x={M.l + v * (W - M.l - M.r)} y={H - M.b + 16} textAnchor="middle">{v}</text>)}
-        <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle">where the actual score fell in its predicted distribution</text>
+        <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle">{phone ? "position in the predicted distribution" : "where the actual score fell in its predicted distribution"}</text>
       </svg>
       {t.node}
     </div>
@@ -93,9 +96,10 @@ export function RatioChart({ rows, lo = 0.8, hi = 1.2 }: { rows: { label: string
   const t = useTip();
   const names = [...new Set(rows.flatMap((r) => r.series.map((s) => s.name)))];
   const colors = Object.fromEntries(rows.flatMap((r) => r.series.map((s) => [s.name, s.color])));
-  const rowH = 30, W = 560, L = 170, R = 20, H = rows.length * rowH + 34;
+  const phone = usePhone();
+  const rowH = 30, W = phone ? 360 : 560, L = phone ? 148 : 170, R = 20, H = rows.length * rowH + 34;
   const sx = (v: number) => L + ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (W - L - R);
-  const tk = ticks(lo, hi, 4);
+  const tk = ticks(lo, hi, phone ? 2 : 4);
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: 620, height: "auto" }} role="img" aria-label="Calibration ratios">
@@ -129,7 +133,8 @@ export function RatioChart({ rows, lo = 0.8, hi = 1.2 }: { rows: { label: string
 /** One measure over horizons 1..8 (single series, direct-labelled ends). */
 export function HorizonChart({ pts, label, fmt, domain }: { pts: { h: number; v: number }[]; label: string; fmt: (v: number) => string; domain: [number, number] }) {
   const t = useTip();
-  const W = 420, H = 200, M = { l: 50, r: 16, t: 14, b: 34 };
+  const phone = usePhone();
+  const W = phone ? 350 : 420, H = 200, M = { l: 50, r: 16, t: 14, b: 34 };
   const sx = (h: number) => M.l + ((h - 1) / 7) * (W - M.l - M.r);
   const sy = (v: number) => H - M.b - ((v - domain[0]) / (domain[1] - domain[0])) * (H - M.t - M.b);
   const tk = ticks(domain[0], domain[1], 4);

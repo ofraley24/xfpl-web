@@ -121,9 +121,9 @@ function Compare({ rows }: { rows: [string, TrackMetrics, boolean][] }) {
   return (
     <div style={{ overflowX: "auto" }}>
       <table className="plain">
-        <thead><tr><th>Method</th>{COLS.map(([k, l, t]) => <th key={k} className="r" title={t}>{l}</th>)}</tr></thead>
+        <thead><tr><th className="who">Method</th>{COLS.map(([k, l, t]) => <th key={k} className="r" title={t}>{l}</th>)}</tr></thead>
         <tbody>{rows.map(([name, m, ours]) => (
-          <tr key={name} className={ours ? "ours" : ""}><td>{name}</td>
+          <tr key={name} className={ours ? "ours" : ""}><td className="who">{name}</td>
             {COLS.map(([k, , , dp]) => <td key={k} className="r" style={{ color: isBest(k, m[k]) ? "var(--accent)" : undefined, fontWeight: isBest(k, m[k]) ? 700 : undefined }}>{m[k]?.toFixed(dp)}</td>)}
           </tr>
         ))}</tbody>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { fixtureKey, fixturesIn, fmt, pct, POSITIONS, useApp, useStored, XP_LABEL } from "../data";
+import { usePhone } from "../phone";
 import type { Player, Pos } from "../types";
 import { heat, PlayerName, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
 
@@ -51,13 +52,18 @@ export default function Planner() {
     </th>
   );
 
+  // on a phone the headline number sits next to the name, so it shows without scrolling sideways
+  const phone = usePhone();
+  const xpHead = th("xp", phone ? "xP" : `xP · ${XP_LABEL[mode]}, GW${from}${to > from ? `–${to}` : ""}`);
+  const xpCell = (xp: number) => <td className="r num"><b>{fmt(xp)}</b></td>;
+
   return (
     <div className="grid">
       <div className="panel">
         <div className="row" style={{ justifyContent: "space-between" }}>
           <div>
             <h2>Projections</h2>
-            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off.</p>
+            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click or tap a fixture to switch it off.</p>
           </div>
           <RangePicker />
         </div>
@@ -97,11 +103,12 @@ export default function Planner() {
           <thead>
             <tr>
               <th title="Add to compare">⚖︎</th>
-              <th>Player</th>
+              <th className="who">Player</th>
+              {phone && xpHead}
               <th>Team</th>
               {th("price", "£m")}
               {th("own", "Own")}
-              {th("xp", `xP · ${XP_LABEL[mode]}, GW${from}${to > from ? `–${to}` : ""}`)}
+              {!phone && xpHead}
               {th("value", "xP/£m")}
               {th("perfx", "xP/fix")}
               {th("haul", "Haul %")}
@@ -112,11 +119,12 @@ export default function Planner() {
             {sorted.slice(0, limit).map(({ p, xp, value, haul, perfx }) => (
               <tr key={p.id}>
                 <td><input type="checkbox" checked={compare.includes(p.id)} onChange={() => toggleCompare(p.id)} /></td>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
+                {phone && xpCell(xp)}
                 <td><TeamShort id={p.team} /></td>
                 <td className="r num">{fmt(p.price)}</td>
                 <td className="r num muted">{fmt(p.own)}%</td>
-                <td className="r num"><b>{fmt(xp)}</b></td>
+                {!phone && xpCell(xp)}
                 <td className="r num">{fmt(value, 2)}</td>
                 <td className="r num muted">{fmt(perfx, 2)}</td>
                 <td className="r num" title="Chance of at least one 10+ point score in the range (if they start every fixture)">{pct(haul)}</td>

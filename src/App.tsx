@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
+import { useCard } from "./card";
 import { ForecastNotice, InstallCard, loadForecast } from "./pwa";
 import type { XpMode } from "./types";
 import Overview from "./views/Overview";
@@ -77,23 +78,6 @@ function Countdown({ iso }: { iso: string }) {
   return <span className="countdown">{d > 0 ? `${d}d ` : ""}{h}h {String(m).padStart(2, "0")}m</span>;
 }
 
-/** The open player card. It adds a history entry, so the phone's back button or swipe closes the card, not the page. */
-function usePlayerCard() {
-  const [open, setOpen] = useState<number | null>(null);
-  const pushed = useRef(false);
-  useEffect(() => {
-    const shut = () => { pushed.current = false; setOpen(null); };   // back, or a link to another page
-    window.addEventListener("popstate", shut);
-    return () => window.removeEventListener("popstate", shut);
-  }, []);
-  const show = useCallback((id: number) => {
-    if (!pushed.current) { window.history.pushState({ player: id }, ""); pushed.current = true; }
-    setOpen(id);
-  }, []);
-  const close = useCallback(() => { if (pushed.current) window.history.back(); else setOpen(null); }, []);
-  return { open, show, close };
-}
-
 function Loaded({ d: d0 }: { d: Derived }) {
   const route = useRoute();
   const fullAvailable = hasFullModel(d0.fc);
@@ -106,7 +90,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
   const [compare, setCompare] = useStored<number[]>("compare", []);
   const [squad, setSquad] = useStored<number[]>("squad", []);
   const [bank, setBank] = useStored<number>("bank", 0);
-  const { open, show, close } = usePlayerCard();
+  const { open, show, close } = useCard();
   const [menu, setMenu] = useState(false);
   const [theme, setTheme] = useStored<"auto" | "light" | "dark">("theme", "auto");
   useEffect(() => {

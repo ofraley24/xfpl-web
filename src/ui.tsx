@@ -22,7 +22,7 @@ export function PosMarker({ pos, x, y, r, opacity = 0.7, ...rest }: { pos: Pos; 
 }
 export const POS_SHAPE: Record<Pos, string> = { GKP: "◆", DEF: "●", MID: "■", FWD: "▲" };
 
-export const PosChip = ({ pos }: { pos: Pos }) => <span className={`chip pos pos-${pos}`}>{pos}</span>;
+export const PosChip = ({ pos }: { pos: Pos }) => <span className={`chip pos pos-${pos}`} title={pos}>{pos[0]}<span className="rest">{pos.slice(1)}</span></span>;
 
 const STATUS: Record<string, string> = { d: "doubtful", i: "injured", s: "suspended", n: "unavailable", u: "left" };
 export function StatusChip({ p }: { p: Player }) {
@@ -127,10 +127,10 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20 }: { pmf: {
   const w = width / vals.length;
   const last = vals.length - 1;
   const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");
-  const ticks = [0, 2, 5, ...Array.from({ length: Math.floor(maxPts / 5) }, (_, k) => 5 * (k + 2))].filter((x) => x >= lo && x <= maxPts);
+  const ticks = (width < 120 ? [0, 10, 20] : [0, 2, 5, ...Array.from({ length: Math.floor(maxPts / 5) }, (_, k) => 5 * (k + 2))]).filter((x) => x >= lo && x <= maxPts);
   return (
-    <span style={{ display: "inline-block", position: "relative", maxWidth: "100%" }}>
-      <svg width={width} height={height + 14} viewBox={`0 0 ${width} ${height + 14}`} style={{ maxWidth: "100%" }} role="img" aria-label="points distribution" onMouseLeave={() => setHover(null)}>
+    <span style={{ display: "inline-block", position: "relative" }}>
+      <svg width={width} height={height + 14} viewBox={`0 0 ${width} ${height + 14}`} className="pmf" role="img" aria-label="points distribution" onMouseLeave={() => setHover(null)}>
         {vals.map((v, i) => {
           const x = lo + i;
           const h = (v / top) * height;

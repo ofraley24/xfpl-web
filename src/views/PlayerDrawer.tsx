@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { fmtStat, percentile, STAT, statValue, useStats, type RecentMatch, type Window } from "../stats";
 import { fixtureKey, fmt, partsInPoints, pct, useApp, useStored } from "../data";
+import { usePhone } from "../phone";
 import { PmfBars, PosChip, StatusChip } from "../ui";
 
 const PART_COL: Record<string, string> = {
@@ -10,6 +11,7 @@ const PART_COL: Record<string, string> = {
 
 export default function PlayerDrawer({ id, onClose }: { id: number; onClose: () => void }) {
   const { d, excluded, toggleFixture, compare, toggleCompare, from, to, mode } = useApp();
+  const phone = usePhone();
   const p = d.byId.get(id)!;
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -102,7 +104,7 @@ export default function PlayerDrawer({ id, onClose }: { id: number; onClose: () 
                     <span title="Chance of any bonus">bonus {pct(f.probs.b)}</span>
                   </div>
                 )}
-                {f.pmf && <PmfBars pmf={f.pmf} width={480} height={46} maxPts={20} />}
+                {f.pmf && <PmfBars pmf={f.pmf} width={phone ? 320 : 480} height={46} maxPts={20} />}
               </div>
             );
           })}

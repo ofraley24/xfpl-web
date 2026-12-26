@@ -98,6 +98,7 @@ export default function Paper() {
         same player, whose covariance is talent and whose difference is noise. This split-half empirical Bayes beat both a tuned
         fixed shrinkage and a likelihood-based hierarchical model.</p>
       <h3 id="scoring-events">Scoring events</h3>
+      <div style={{ overflowX: "auto" }}>
       <table className="plain">
         <thead><tr><th>Event</th><th>Model</th><th>Key structure</th></tr></thead>
         <tbody>
@@ -111,6 +112,7 @@ export default function Paper() {
           <tr><td>Bonus</td><td>ranking within the match (Plackett–Luce)</td><td>simulated match events + the player's BPS rate; exactly 3-2-1 per match</td></tr>
         </tbody>
       </table>
+      </div>
       <p>Two design choices matter more than they look. Team-mates share one simulated goals-conceded total, so defenders keep or
         lose clean sheets together, as in reality. And bonus is a ranking, so team-mates compete for the same three, two and one
         points instead of each receiving bonus independently.</p>
@@ -258,7 +260,7 @@ function Architecture() {
   const arrow = (x1: number, y1: number, x2: number, y2: number) => <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="var(--faint)" strokeWidth={1.3} markerEnd="url(#ah)" />;
   return (
     <figure className="fig">
-      <svg viewBox="0 0 700 250" style={{ width: "100%", height: "auto" }} role="img" aria-label="Model architecture">
+      <div style={{ overflowX: "auto" }}><svg className="diagram" viewBox="0 0 620 250" style={{ width: "100%", height: "auto" }} role="img" aria-label="Model architecture">
         <defs><marker id="ah" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--faint)" /></marker></defs>
         <text x={80} y={14} textAnchor="middle" style={{ fontSize: 10.5, letterSpacing: ".08em" }}>INPUTS</text>
         <text x={290} y={14} textAnchor="middle" style={{ fontSize: 10.5, letterSpacing: ".08em" }}>SUB-MODELS</text>
@@ -274,7 +276,7 @@ function Architecture() {
         {arrow(150, 49, 210, 49)}{arrow(150, 121, 210, 121)}{arrow(150, 193, 210, 193)}{arrow(150, 121, 210, 193)}
         {arrow(370, 49, 430, 112)}{arrow(370, 121, 430, 121)}{arrow(370, 193, 430, 130)}
         {arrow(520, 144, 520, 182)}
-      </svg>
+      </svg></div>
       <figcaption><b>Figure 0. Architecture.</b> Team strength, player talent and minutes are estimated separately and meet only
         inside the simulation, where events are drawn, bonus is ranked given the events, and points are scored.</figcaption>
     </figure>

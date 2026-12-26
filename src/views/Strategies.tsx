@@ -1,3 +1,4 @@
+import { usePhone } from "../phone";
 import { Tooltip } from "../Tooltip";
 import { useMemo, useState } from "react";
 import { fmt, pct, POSITIONS, useApp, useStored, XP_TITLE } from "../data";
@@ -31,6 +32,10 @@ export default function Strategies() {
   const fieldName = FIELD_LABEL[field];
   const stale = el && el.gw < d.fc.deadline_gw;
   const tpl = Math.round(100 * TEMPLATE_EO);
+  // on a phone the gain sits next to the name, so it shows without scrolling sideways
+  const phone = usePhone();
+  const gainHead = <th className={`r ${mode === "all" || mode === "steady" ? "sorted" : ""}`} title="xP × (1 − EO): expected points gained on the field by starting him">Gain</th>;
+  const gainCell = (r: Row) => <td className="r num"><b>{signed(r.gain)}</b></td>;
   return (
     <div className="grid" style={{ gap: 20 }}>
       <div className="panel">
@@ -90,10 +95,10 @@ export default function Strategies() {
         <table className="t">
           <thead>
             <tr>
-              <th>Player</th><th>Team</th><th className="r">£m</th>
+              <th className="who">Player</th>{phone && gainHead}<th>Team</th><th className="r">£m</th>
               <th className="r" title={`Effective ownership in the ${fieldName}: the average multiplier on his points across those teams`}>EO</th>
               <th className="r" title={XP_TITLE[xpMode]}>xP</th>
-              <th className={`r ${mode === "all" || mode === "steady" ? "sorted" : ""}`} title="xP × (1 − EO): expected points gained on the field by starting him">Gain</th>
+              {!phone && gainHead}
               {mode === "protect" && <th className="r sorted" title="xP × EO: expected points the field scores on him, which you miss without him">Cost if not owned</th>}
               <th className="r" title="Spread of outcomes (standard deviation)">Volatility</th>
               <th className="r" title="Volatility relative to the typical volatility for his xP among players in his position (local regression); + is more spread than usual">Spread vs typical</th>
@@ -108,12 +113,13 @@ export default function Strategies() {
           <tbody>
             {shown.slice(0, 40).map((r) => (
               <tr key={r.p.id}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /></div></td>
+                {phone && gainCell(r)}
                 <td><TeamShort id={r.p.team} /></td>
                 <td className="r num">{fmt(r.p.price)}</td>
                 <td className="r num">{fmt(100 * r.eo)}%</td>
                 <td className="r num">{fmt(r.xp, 2)}</td>
-                <td className="r num"><b>{signed(r.gain)}</b></td>
+                {!phone && gainCell(r)}
                 {mode === "protect" && <td className="r num"><b>{fmt(r.cover, 2)}</b></td>}
                 <td className="r num">{fmt(r.sd)}</td>
                 <td className="r num">{r.idx == null ? <span className="faint" title="Too few players with similar xP to compare">–</span> : vsTypical(r.idx)}</td>
@@ -144,20 +150,21 @@ export default function Strategies() {
 function DiffMap({ rows, span, fieldName }: { rows: Row[]; span: number; fieldName: string }) {
   const { openPlayer } = useApp();
   const [tip, setTip] = useState<{ r: Row; x: number; y: number } | null>(null);
+  const phone = usePhone();
   const pts = rows.filter((r) => r.idx != null);
   if (!pts.length) return null;
-  const W = 900, H = 440, M = { l: 56, r: 24, t: 14, b: 42 };
+  const W = phone ? 380 : 900, H = phone ? 380 : 440, M = phone ? { l: 52, r: 10, t: 12, b: 42 } : { l: 56, r: 24, t: 14, b: 42 };
   const xs = pts.map((r) => r.gain), ys = pts.map((r) => r.idx!);
   const x0 = Math.min(0, Math.floor(Math.min(...xs))), x1 = Math.ceil(Math.max(...xs, 1));
   const y0 = Math.max(0, Math.floor(Math.min(...ys) * 10) / 10), y1 = Math.ceil(Math.max(...ys, 1.1) * 10) / 10;
   const sx = (v: number) => M.l + ((v - x0) / (x1 - x0)) * (W - M.l - M.r);
   const sy = (v: number) => H - M.b - ((v - y0) / (y1 - y0)) * (H - M.t - M.b);
-  const byGain = (c: Cls) => pts.filter((r) => r.cls === c).sort((a, b) => b.gain - a.gain).slice(0, 5);
+  const byGain = (c: Cls) => pts.filter((r) => r.cls === c).sort((a, b) => b.gain - a.gain).slice(0, phone ? 3 : 5);
   const punts = byGain("punt"), steady = byGain("steady");
   const hot = new Set([...punts, ...steady].map((r) => r.p.id));
   const labels = placeLabels([...punts, ...steady], (r) => ({ x: sx(r.gain), y: sy(r.idx!), text: r.p.name }), W);
   const yt = Array.from({ length: 6 }, (_, i) => y0 + (i * (y1 - y0)) / 5);
-  const xStep = x1 - x0 > 12 ? 2 : 1;
+  const xStep = Math.max(1, Math.ceil((x1 - x0) / (phone ? 6 : 12)));
   const xt = Array.from({ length: Math.floor((x1 - x0) / xStep) + 1 }, (_, i) => x0 + i * xStep);
   return (
     <div className="panel">
@@ -169,26 +176,26 @@ function DiffMap({ rows, span, fieldName }: { rows: Row[]; span: number; fieldNa
         points are more spread out than usual for his position and xP (a punt); below it, steadier (a steady differential). Players the field mostly owns sit
         near zero gain whatever their spread.</p>
       <div style={{ overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 600, height: "auto" }} role="img" aria-label="expected gain against relative spread">
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }} role="img" aria-label="expected gain against relative spread">
           {yt.map((t) => <g key={t}><line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke="var(--line)" /><text x={M.l - 6} y={sy(t) + 4} textAnchor="end">{vsTypical(t)}</text></g>)}
           {xt.map((t) => <text key={t} x={sx(t)} y={H - M.b + 16} textAnchor="middle">{t > 0 ? `+${t}` : t}</text>)}
           <line x1={M.l} x2={W - M.r} y1={sy(1)} y2={sy(1)} stroke="var(--text)" strokeDasharray="6 4" opacity={0.6} />
           {x0 < 0 && <line x1={sx(0)} x2={sx(0)} y1={M.t} y2={H - M.b} stroke="var(--line-strong)" />}
           <text x={W - M.r - 4} y={M.t + 14} textAnchor="end" style={{ fill: "var(--faint)", fontWeight: 650 }}>punts</text>
           <text x={W - M.r - 4} y={H - M.b - 8} textAnchor="end" style={{ fill: "var(--faint)", fontWeight: 650 }}>steady differentials</text>
-          <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle">expected points gained on the {fieldName}: xP × (1 − EO)</text>
+          <text x={(M.l + W - M.r) / 2} y={H - 4} textAnchor="middle">{phone ? "expected gain: xP × (1 − EO)" : `expected points gained on the ${fieldName}: xP × (1 − EO)`}</text>
           <text x={14} y={(M.t + H - M.b) / 2} textAnchor="middle" transform={`rotate(-90 14 ${(M.t + H - M.b) / 2})`}>spread vs typical</text>
           {pts.map((r) => {
             const on = hot.has(r.p.id);
-            return <PosMarker key={r.p.id} pos={r.p.pos} x={sx(r.gain)} y={sy(r.idx!)} r={on ? 6 : 4} opacity={on ? 0.95 : 0.22}
-              onMouseEnter={(e) => setTip({ r, x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)} onClick={() => openPlayer(r.p.id)} />;
+            return <PosMarker key={r.p.id} pos={r.p.pos} x={sx(r.gain)} y={sy(r.idx!)} r={(on ? 6 : 4) * (phone ? 0.75 : 1)} opacity={on ? 0.95 : 0.22}
+              onMouseEnter={(e) => setTip({ r, x: e.clientX, y: e.clientY })} onMouseLeave={() => setTip(null)} onClick={() => { setTip(null); openPlayer(r.p.id); }} />;
           })}
           {labels.map(({ item: r, x, y, anchor }) => <text key={`l${r.p.id}`} x={x} y={y} textAnchor={anchor} style={{ fill: r.cls === "punt" ? "var(--accent)" : "var(--text)", fontWeight: 650 }}>{r.p.name}</text>)}
         </svg>
       </div>
       <div className="legend">{(["GKP", "DEF", "MID", "FWD"] as const).map((p) => <span key={p}><span style={{ color: `var(--pos-${p})` }}>{POS_SHAPE[p]}</span> {p}</span>)}
         <span><i style={{ background: "var(--text)", opacity: 0.6 }} />typical spread for the position and xP</span>
-        <span>labelled: top 5 by gain of <span style={{ color: "var(--accent)", fontWeight: 650 }}>punts</span> and of steady differentials</span></div>
+        <span>labelled: top {phone ? 3 : 5} by gain of <span style={{ color: "var(--accent)", fontWeight: 650 }}>punts</span> and of steady differentials</span></div>
       {tip && (
         <Tooltip x={tip.x} y={tip.y}>
           <b>{tip.r.p.name}</b> · £{fmt(tip.r.p.price)}m · EO {fmt(100 * tip.r.eo)}%<br />
@@ -215,7 +222,7 @@ function Swaps({ rows, haulLine }: { rows: Row[]; haulLine: number }) {
       <div className="row"><PlayerSearch onPick={(p) => setId(p.id)} placeholder="Choose a player…" filter={(p) => rows.some((r) => r.p.id === p.id)} />
         {base && <span><b>{base.p.name}</b> <span className="muted">xP {fmt(base.xp, 2)} · P({haulLine}+) {pct(base.haul)} · EO {fmt(100 * base.eo)}%</span></span>}</div>
       {base && (alts.length ? (
-        <table className="plain" style={{ marginTop: 10 }}>
+        <div style={{ overflowX: "auto" }}><table className="plain" style={{ marginTop: 10 }}>
           <thead><tr><th>Instead</th><th className="r">£ diff</th><th className="r">xP cost</th><th className="r">Haul chance</th><th className="r">EO</th></tr></thead>
           <tbody>{alts.map((r) => (
             <tr key={r.p.id}>
@@ -225,7 +232,7 @@ function Swaps({ rows, haulLine }: { rows: Row[]; haulLine: number }) {
               <td className="r" style={{ color: "var(--accent)", fontWeight: 650 }}>+{fmt(100 * (r.haul - base.haul), 0)} pts</td>
               <td className="r">{fmt(100 * r.eo)}%</td>
             </tr>))}</tbody>
-        </table>
+        </table></div>
       ) : <p className="muted" style={{ marginTop: 10 }}>No one in that price band offers more upside.</p>)}
     </div>
   );
@@ -240,12 +247,12 @@ function Captains({ rows, fieldName }: { rows: Row[] | null; fieldName: string }
       <h3>Captains</h3>
       <p className="sub" style={{ fontSize: 13 }}>Ranked by the chance of a 20+ captain score (10+ doubled). Gain is xP × (2 − EO): the expected points
         the armband gains you on the {fieldName}, so a widely captained player can be the likeliest haul and still gain little.</p>
-      <table className="plain"><thead><tr><th>Player</th><th className="r">P(20+ as captain)</th><th className="r">Captain xP</th><th className="r">EO</th><th className="r">Gain</th></tr></thead>
+      <div style={{ overflowX: "auto" }}><table className="plain"><thead><tr><th className="who">Player</th><th className="r">P(20+ as captain)</th><th className="r">Captain xP</th><th className="r">EO</th><th className="r">Gain</th></tr></thead>
         <tbody>{top.map((r) => (
-          <tr key={r.p.id}><td><PosChip pos={r.p.pos} /> <PlayerName p={r.p} /></td><td className="r"><b>{pct(r.haul)}</b></td><td className="r">{fmt(2 * r.xp, 1)}</td>
+          <tr key={r.p.id}><td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /></div></td><td className="r"><b>{pct(r.haul)}</b></td><td className="r">{fmt(2 * r.xp, 1)}</td>
             <td className="r">{fmt(100 * r.eo)}%</td><td className="r">{signed(r.xp * (2 - r.eo))}</td></tr>
         ))}</tbody>
-      </table>
+      </table></div>
     </div>
   );
 }

@@ -106,7 +106,7 @@ export function EliteTable({ el, tier }: { el: Elite; tier: Tier }) {
         <table className="t">
           <thead>
             <tr>
-              <th>Player</th>
+              <th className="who">Player</th>
               <th>Team</th>
               {th("overall", "All %", "Share of all FPL managers who own him (FPL, now)")}
               {th("own", "Own %", `Share of the ${tier === "top10k" ? "top 10k" : "top 100k"} with him in their 15`)}
@@ -121,7 +121,7 @@ export function EliteTable({ el, tier }: { el: Elite; tier: Tier }) {
           <tbody>
             {sorted.slice(0, limit).map((r) => (
               <tr key={r.p.id}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} /></div></td>
                 <td><TeamShort id={r.p.team} /></td>
                 <td className="r num muted">{pc(r.e.overall_own)}</td>
                 <td className="r num">{withMoe(r.own, r.moe?.own)}</td>

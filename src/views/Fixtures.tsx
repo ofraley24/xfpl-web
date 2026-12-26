@@ -56,7 +56,7 @@ export default function Fixtures() {
         <table className="t">
           <thead>
             <tr>
-              <th>#</th><th>Team</th>
+              <th>#</th><th className="who">Team</th>
               <th className="r">{mode === "attack" ? "Σ xG" : mode === "defence" ? "Σ CS" : "Σ xGD"}</th>
               {gws.map((g) => <th key={g} style={{ textAlign: "center" }}>GW{g}</th>)}
             </tr>
@@ -65,7 +65,7 @@ export default function Fixtures() {
             {rows.map(({ t, fx, total, metric }, i) => (
               <tr key={t.id}>
                 <td className="muted num">{i + 1}</td>
-                <td><b>{t.name}</b></td>
+                <td className="who"><b>{t.name}</b></td>
                 <td className="r num"><b>{mode === "defence" ? fmt(total, 2) : fmt(total, 2)}</b></td>
                 {gws.map((g) => {
                   const here = fx.filter((x) => x.gw === g);

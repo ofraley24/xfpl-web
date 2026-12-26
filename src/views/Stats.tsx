@@ -5,7 +5,9 @@ import {
   fmtStat, GROUPS, percentile, PLAYER_STATS, STAT, statValue, TEAM_STATS, teamValue, useStats,
   type StatPlayer, type StatsDoc, type StatTeam, type Window,
 } from "../stats";
+import { usePhone } from "../phone";
 import type { Pos } from "../types";
+import { useCard } from "../card";
 import { placeLabels, POS_SHAPE, PosChip, PosMarker, tint } from "../ui";
 
 type Sub = "players" | "teams" | "explorer";
@@ -14,7 +16,7 @@ export default function Stats() {
   const { doc, err } = useStats();
   const [sub, setSub] = useStored<Sub>("st:sub", "players");
   const [w, setW] = useStored<Window>("st:window", "season");
-  const [card, setCard] = useState<number | null>(null);
+  const { open: card, show: setCard, close: closeCard, drop } = useCard();
   if (err) return <div className="panel">No stats sheet found ({err}). Run <code>npm run sync-data</code>.</div>;
   if (!doc) return <div className="panel muted">Loading stats…</div>;
   const wl = (k: Window) => (k === "season" ? `Season (GW${doc.windows.season[0]}–${doc.through_gw})` : `Last ${doc.windows.last4.length} GWs`);
@@ -36,7 +38,7 @@ export default function Stats() {
       {sub === "players" && <PlayersTable doc={doc} w={w} open={setCard} />}
       {sub === "teams" && <TeamsTable doc={doc} w={w} />}
       {sub === "explorer" && <Explorer doc={doc} w={w} open={setCard} />}
-      {card !== null && <StatsCard doc={doc} w={w} id={card} onClose={() => setCard(null)} />}
+      {card !== null && <StatsCard doc={doc} w={w} id={card} onClose={closeCard} onForecast={drop} />}
     </div>
   );
 }
@@ -92,7 +94,7 @@ function PlayersTable({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: n
         <table className="t">
           <thead>
             <tr>
-              <th>Player</th><th>Team</th>
+              <th className="who">Player</th><th>Team</th>
               {cols.map((k) => {
                 const s = STAT.get(k)!;
                 return (
@@ -107,7 +109,7 @@ function PlayersTable({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: n
           <tbody>
             {sorted.slice(0, limit).map((p) => (
               <tr key={p.id}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><span className="pname" onClick={() => open(p.id)}>{p.name}</span></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><span className="pname" onClick={() => open(p.id)}>{p.name}</span></div></td>
                 <td className="muted">{d.teams.get(p.team)?.short}</td>
                 {cols.map((k) => {
                   const x = statValue(p, w, k, per90);
@@ -157,7 +159,7 @@ function TeamsTable({ doc, w }: { doc: StatsDoc; w: Window }) {
         <table className="t">
           <thead>
             <tr>
-              <th>#</th><th>Team</th>
+              <th>#</th><th className="who">Team</th>
               {TEAM_STATS.map((s) => th(s.key, s.label, s.desc, s.low))}
               {th("att", "Attack", "Model attack rating (now)")}
               {th("def", "Defence", "Model defence rating (now)")}
@@ -168,7 +170,7 @@ function TeamsTable({ doc, w }: { doc: StatsDoc; w: Window }) {
             {sorted.map((t, i) => (
               <tr key={t.id}>
                 <td className="muted">{i + 1}</td>
-                <td><b>{t.name}</b></td>
+                <td className="who"><b>{t.name}</b></td>
                 {TEAM_STATS.map((s) => {
                   const x = val(t, s.key);
                   const dp = perGame && s.perGame ? 2 : s.dp;
@@ -202,7 +204,9 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
       .map((p) => ({ id: p.id, label: p.name, pos: p.pos as Pos | null, x: statValue(p, w, xk, per90), y: statValue(p, w, yk, per90), color: `var(--pos-${p.pos})`, size: 3 + Math.sqrt(p.s[w].mins ?? 0) / 6 }))
     : doc.teams.map((t) => ({ id: -t.id, label: t.short, pos: null as Pos | null, x: teamValue(t, w, txk, true), y: teamValue(t, w, tyk, true), color: "var(--series-1)", size: 7 }));
   const ok = pts.filter((p): p is typeof p & { x: number; y: number } => p.x !== null && p.y !== null);
-  const W = 900, H = 520, M = { l: 56, r: 24, t: 16, b: 42 };
+  const phone = usePhone();
+  const W = phone ? 380 : 900, H = phone ? 400 : 520, M = phone ? { l: 46, r: 10, t: 12, b: 42 } : { l: 56, r: 24, t: 16, b: 42 };
+  const dot = phone ? 0.6 : 1;
   const xs = ok.map((p) => p.x), ys = ok.map((p) => p.y);
   const [x0, x1] = [Math.min(...xs, 0), Math.max(...xs, 0.01) * 1.05], [y0, y1] = [Math.min(...ys, 0), Math.max(...ys, 0.01) * 1.05];
   const sx = (v: number) => M.l + ((v - x0) / (x1 - x0 || 1)) * (W - M.l - M.r);
@@ -210,7 +214,7 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
   const med = (a: number[]) => { const s = [...a].sort((p, q) => p - q); return s[Math.floor(s.length / 2)] ?? 0; };
   const mx = med(xs), my = med(ys);
   // label the outliers: furthest from the medians (scaled)
-  const far = new Set([...ok].sort((a, b) => Math.hypot((b.x - mx) / (x1 - x0 || 1), (b.y - my) / (y1 - y0 || 1)) - Math.hypot((a.x - mx) / (x1 - x0 || 1), (a.y - my) / (y1 - y0 || 1))).slice(0, mode === "teams" ? 20 : 14).map((p) => p.id));
+  const far = new Set([...ok].sort((a, b) => Math.hypot((b.x - mx) / (x1 - x0 || 1), (b.y - my) / (y1 - y0 || 1)) - Math.hypot((a.x - mx) / (x1 - x0 || 1), (a.y - my) / (y1 - y0 || 1))).slice(0, mode === "teams" ? 20 : phone ? 8 : 14).map((p) => p.id));
   const xl = mode === "players" ? `${STAT.get(xk)!.label}${per90 && STAT.get(xk)!.per90 ? " per 90" : ""}` : `${TEAM_STATS.find((s) => s.key === txk)!.label} per game`;
   const yl = mode === "players" ? `${STAT.get(yk)!.label}${per90 && STAT.get(yk)!.per90 ? " per 90" : ""}` : `${TEAM_STATS.find((s) => s.key === tyk)!.label} per game`;
   const showDiag = mode === "players" ? (["uxg", "npxg", "fxg"].includes(xk) && yk === "g") || (xk === "uxa" && yk === "a") : (txk === "xg" && tyk === "gf") || (txk === "xga" && tyk === "ga") || (txk === "xpts" && tyk === "pts");
@@ -238,7 +242,7 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
         </div>
       </div>
       <div className="panel" style={{ overflowX: "auto" }}>
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", minWidth: 600, height: "auto" }} role="img" aria-label={`${yl} against ${xl}`}>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto" }} role="img" aria-label={`${yl} against ${xl}`}>
           {Array.from({ length: 6 }, (_, i) => y0 + (i * (y1 - y0)) / 5).map((t) => (
             <g key={`y${i0(t)}`}><line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke="var(--line)" /><text x={M.l - 6} y={sy(t) + 4} textAnchor="end">{tick(t)}</text></g>
           ))}
@@ -252,10 +256,10 @@ function Explorer({ doc, w, open }: { doc: StatsDoc; w: Window; open: (id: numbe
             : <><line x1={sx(mx)} x2={sx(mx)} y1={M.t} y2={H - M.b} stroke="var(--faint)" strokeDasharray="2 4" /><line x1={M.l} x2={W - M.r} y1={sy(my)} y2={sy(my)} stroke="var(--faint)" strokeDasharray="2 4" /></>}
           {ok.map((p) => (
             p.pos
-              ? <PosMarker key={p.id} pos={p.pos} x={sx(p.x)} y={sy(p.y)} r={p.size} opacity={0.5}
+              ? <PosMarker key={p.id} pos={p.pos} x={sx(p.x)} y={sy(p.y)} r={p.size * dot} opacity={0.5}
                 onMouseEnter={(e) => setHover({ label: p.label, x: p.x, y: p.y, cx: e.clientX, cy: e.clientY })} onMouseLeave={() => setHover(null)}
-                onClick={() => open(p.id)} />
-              : <circle key={p.id} className="dot" cx={sx(p.x)} cy={sy(p.y)} r={p.size} fill={p.color} fillOpacity={0.6} stroke={p.color}
+                onClick={() => { setHover(null); open(p.id); }} />
+              : <circle key={p.id} className="dot" cx={sx(p.x)} cy={sy(p.y)} r={p.size * dot} fill={p.color} fillOpacity={0.6} stroke={p.color}
                 onMouseEnter={(e) => setHover({ label: p.label, x: p.x, y: p.y, cx: e.clientX, cy: e.clientY })} onMouseLeave={() => setHover(null)} />
           ))}
           {placeLabels(ok.filter((p) => far.has(p.id)), (p) => ({ x: sx(p.x), y: sy(p.y), text: p.label }), W).map(({ item: p, x, y: ly, anchor }) => (
@@ -279,7 +283,7 @@ const CARD_STATS: Record<Pos, string[]> = {
   FWD: ["npxg", "shots", "sot", "big", "xgps", "uxa", "kp", "xgchain", "pts", "bonus"],
 };
 
-function StatsCard({ doc, w, id, onClose }: { doc: StatsDoc; w: Window; id: number; onClose: () => void }) {
+function StatsCard({ doc, w, id, onClose, onForecast }: { doc: StatsDoc; w: Window; id: number; onClose: () => void; onForecast: () => void }) {
   const { d, openPlayer } = useApp();
   const p = doc.players.find((x) => x.id === id);
   useEffect(() => {
@@ -299,7 +303,7 @@ function StatsCard({ doc, w, id, onClose }: { doc: StatsDoc; w: Window; id: numb
         <div className="row" style={{ gap: 8 }}><PosChip pos={p.pos} /><span className="muted">{d.teams.get(p.team)?.name}</span></div>
         <h2 style={{ marginTop: 6 }}>{p.name}</h2>
         <div className="row muted">{t.mins} mins · {t.apps} apps · {t.g} G · {t.a} A · {t.pts} pts
-          {d.byId.has(p.id) && <button className="btn small" onClick={() => { onClose(); openPlayer(p.id); }}>forecast card →</button>}
+          {d.byId.has(p.id) && <button className="btn small" onClick={() => { onForecast(); openPlayer(p.id); }}>forecast card →</button>}
         </div>
         <h3 style={{ marginTop: 16 }}>Per 90 vs other {p.pos}s (270+ mins, {w === "season" ? "season" : "last 4 GWs"})</h3>
         <div className="grid" style={{ gap: 6 }}>

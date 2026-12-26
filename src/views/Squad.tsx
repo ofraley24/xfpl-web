@@ -5,6 +5,7 @@ import { FPL_PICK_TEAM_URL, FPL_TRANSFERS_URL, importTeam, type ImportedTeam } f
 import { BUDGET, fmt, gwXp, POSITIONS, rangeXp, SQUAD_SHAPE, useApp, useStored } from "../data";
 import { bestLineup, squadProblems, type GwLineup } from "../squad";
 import type { Player } from "../types";
+import { usePhone } from "../phone";
 import { PlayerName, PlayerSearch, PosChip, RangePicker, StatusChip, TeamShort } from "../ui";
 
 export default function Squad() {
@@ -82,12 +83,12 @@ export default function Squad() {
           {POSITIONS.map((pos) => (
             <div key={pos} style={{ marginTop: 8 }}>
               {squad.filter((p) => p.pos === pos).map((p) => (
-                <div key={p.id} className="row" style={{ gap: 6, padding: "3px 0" }}>
+                <div key={p.id} className="row squad-row" style={{ gap: 6, padding: "3px 0" }}>
                   <PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /><TeamShort id={p.team} />
                   <span className="spacer" />
                   <span className="num muted">£{fmt(p.price)}</span>
                   <span className="num" style={{ width: 52, textAlign: "right" }}><b>{fmt(rangeXp(p, from, to, excluded))}</b></span>
-                  <button className="btn small" onClick={() => remove(p.id)} title="Remove">✕</button>
+                  <button className="btn small" onClick={() => remove(p.id)} title="Remove" aria-label={`Remove ${p.name}`}>✕</button>
                 </div>
               ))}
               {Array.from({ length: SQUAD_SHAPE[pos] - squad.filter((p) => p.pos === pos).length }).map((_, i) => (
@@ -182,11 +183,11 @@ function TransferFinder({ squad }: { squad: Player[] }) {
         fixture; a long one favours the run. A −4 hit pays off only if the squad gain is above 4.</p>
       <div className="tablewrap">
         <table className="t">
-          <thead><tr><th>Out</th><th>In</th><th className="r">£ diff</th><th className="r">player xP gain</th><th className="r">squad gain</th><th></th></tr></thead>
+          <thead><tr><th className="who">Out</th><th>In</th><th className="r">£ diff</th><th className="r">player xP gain</th><th className="r">squad gain</th><th></th></tr></thead>
           <tbody>
             {moves.map(({ sell, buy, gain, team }) => (
               <tr key={`${sell.id}-${buy.id}`}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={sell.pos} /><PlayerName p={sell} /> <TeamShort id={sell.team} /></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={sell.pos} /><PlayerName p={sell} /> <TeamShort id={sell.team} /></div></td>
                 <td><div className="row" style={{ gap: 6 }}><PlayerName p={buy} /><StatusChip p={buy} /> <TeamShort id={buy.team} /></div></td>
                 <td className="r num muted">{signed(buy.price - sell.price)}</td>
                 <td className="r num muted">{signed(gain)}</td>
@@ -364,12 +365,13 @@ function TeamDistribution({ lineup }: { lineup: GwLineup }) {
   const lo = quantile(total, 0.001), hi = quantile(total, 0.999);
   const vals = Array.from({ length: hi - lo + 1 }, (_, i) => total.p[lo + i - total.lo] ?? 0);
   const top = Math.max(...vals, 1e-9);
-  const W = 640, H = 150, w = W / vals.length;
+  const phone = usePhone();
+  const W = phone ? 340 : 640, H = 150, w = W / vals.length;
   const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");
   return (
     <div className="panel">
       <h3>GW{lineup.gw}: every score your team could make</h3>
-      <p className="sub">Your best XI and captain, each player's full points distribution added together. Hover a bar for its chance.</p>
+      <p className="sub">Your best XI and captain, each player's full points distribution added together. Hover over or tap a bar for its chance.</p>
       <div className="kpis" style={{ marginBottom: 10 }}>
         <div className="kpi"><div className="v num">{fmt(mean(total))}</div><div className="l">expected</div></div>
         <div className="kpi"><div className="v num">{quantile(total, 0.2)}</div><div className="l">bad week (20th pct)</div></div>

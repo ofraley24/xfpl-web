@@ -96,7 +96,7 @@ export default function Events() {
         <table className="t">
           <thead>
             <tr>
-              <th>Player</th><th>Team</th><th>Opp</th>
+              <th className="who">Player</th><th>Team</th><th>Opp</th>
               {mode === "full" && <th className="r" title="Chance of starting">Start</th>}
               {COLS.map((c) => (
                 <th key={c.k} className={`r ${sort.k === c.k ? "sorted" : ""}`} title={c.title} onClick={() => setSort((o) => ({ k: c.k, desc: o.k === c.k ? !o.desc : true }))}>
@@ -108,7 +108,7 @@ export default function Events() {
           <tbody>
             {sorted.slice(0, limit).map(({ p, r }) => (
               <tr key={p.id}>
-                <td><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
+                <td className="who"><div className="row" style={{ gap: 6 }}><PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /></div></td>
                 <td><TeamShort id={p.team} /></td>
                 <td className="muted">{opps(d, r.fx)}</td>
                 {mode === "full" && <td className="r num muted">{pct(r.fx[0].p_start ?? 1)}</td>}

@@ -120,6 +120,7 @@ input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
 .seg button.on { background: var(--panel); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; line-height: 17px; letter-spacing: .02em; }
 .pos { color: #fff; }
+.chip.pos { gap: 0; }
 .pos-GKP { background: var(--pos-GKP); } .pos-DEF { background: var(--pos-DEF); } .pos-MID { background: var(--pos-MID); } .pos-FWD { background: var(--pos-FWD); }
 .status-d { background: #f4d27a; color: #3a2a00; } .status-i, .status-s, .status-n, .status-u { background: var(--bad); color: #fff; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
@@ -265,9 +266,47 @@ a.btn.primary { color: var(--accent-ink); }
   .drawer .close { top: calc(12px + env(safe-area-inset-top)); padding: 8px 12px; }
   .notice { bottom: calc(var(--tabbar) + 10px); }
 }
+.drawer .pmf { max-width: 100%; }
 @media (max-width: 600px) {
+  /* tables: tighter cells, and the player or team stays in view while the numbers scroll sideways */
   table.t th, table.t td { padding: 7px 5px; }
   table.t th { white-space: normal; vertical-align: bottom; }
+  table.plain th, table.plain td { padding: 6px 5px; }
+  table.t th:first-child, table.t td:first-child { padding-left: 10px; }
+  table .who, table.t th.who, table.t tbody tr:hover td.who { position: sticky; left: 0; z-index: 2; background: var(--panel); box-shadow: 1px 0 0 var(--line); }
+  main > .grid > section > div table .who { background: var(--bg); }
+  main > .grid > section > .panel table .who { background: var(--panel); }
+  .panel .tablewrap table.t th, .panel .tablewrap table.t td { padding-inline: 4px; }
+  .drawer table.plain th, .drawer table.plain td { padding: 6px 3px; }
+  .who .row { flex-wrap: nowrap; }
+  .who .pname { max-width: 106px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who .pos .rest, .squad-row .pos .rest { display: none; }
+  .who .pos, .squad-row .pos { width: 17px; padding: 0; justify-content: center; flex: none; }
+  .who .chip { flex: none; }
+  /* controls: one tidy gameweek row, room between stacked controls, finger-sized targets */
+  .range { flex-wrap: nowrap; width: 100%; gap: 3px; }
+  .range .gwpill, .range .btn { flex: 1 1 0; min-width: 0; padding: 6px 0; text-align: center; }
+  .range .muted { flex: none; font-size: 12.5px; margin-right: 3px; }
+  .panel > .row + .row, .panel > .row + .seg, .panel > .row + .kpis, .panel > .row + div { margin-top: 10px; }
+  .seg button { padding: 6px 10px; }
+  .btn.small { padding: 6px 10px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi { padding: 10px 12px; }
+  .panel { padding: 14px; }
+  input[type="checkbox"] { width: 18px; height: 18px; }
+  .squad-row { flex-wrap: nowrap; }
+  .squad-row > * { flex: none; }
+  .squad-row .pname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .squad-row .spacer { flex: 1 1 0; }
+  /* pitch: five across fit on one line, so the formation reads as a formation */
+  .pitch { padding: 14px 6px; grid-template-columns: minmax(0, 1fr); }
+  .line { flex-wrap: nowrap; gap: 5px; }
+  .shirt { flex: 0 1 74px; min-width: 0; width: auto; padding: 6px 3px; }
+  .shirt .nm { font-size: 11px; }
+  main p { overflow-wrap: anywhere; }   /* long web addresses */
+  svg text { font-size: 12px; }
+  .diagram { min-width: 560px; }
+  .article .abstract { padding: 14px 16px; }
 }
 /* iOS zooms the page when a field with text under 16px is focused */
 @media (pointer: coarse) { input[type="text"], input[type="number"], select { font-size: 16px; } }
