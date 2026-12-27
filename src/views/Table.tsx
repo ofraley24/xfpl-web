@@ -2,6 +2,7 @@ import katex from "katex";
 import "katex/dist/katex.min.css";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { linkTo } from "../App";
+import { ODDS_MAX_AGE_MS, ODDS_TTL_S, type CityOdds } from "../cityOdds";
 import { ReliabilityChart } from "../charts";
 import { useJson } from "../evidence";
 import { tint } from "../ui";
@@ -19,6 +20,8 @@ interface LeagueTable {
   generated_utc: string; season: string;
   meta: { as_of: string; as_of_ratings?: string; matches_played: number; n_sims: number; note?: string };
   teams: TeamRow[];
+  /** The same simulated seasons with one team relegated by a ruling: it is put last, the teams below it move up. */
+  what_if_relegated?: { id: number; teams: (Pick<TeamRow, "id" | "exp_pos" | "p_title" | "p_top4" | "p_releg" | "pos_dist">)[] } | null;
   backtest: {
     league_seasons: number; seasons_total: number; leagues: string[]; test_from: string; n_teams_k16: number;
     checkpoints: { k: number; model: Metric; odds: Metric; ppg: Metric }[];
@@ -77,9 +80,80 @@ function PosDist({ t }: { t: TeamRow }) {
   );
 }
 
+/** Prediction-market chance of Man City going down; nothing when the price is missing or old. */
+function CityChance() {
+  const [o, setO] = useState<CityOdds | null>(null);
+  useEffect(() => {
+    let on = true;
+    const load = () => fetch("/api/city-relegation").then((r) => (r.ok ? r.json() : null)).catch(() => null)
+      .then((v: CityOdds | null) => { if (on) setO(v && Date.now() - Date.parse(v.fetched_utc) < ODDS_MAX_AGE_MS ? v : null); });
+    load();
+    const id = setInterval(load, ODDS_TTL_S * 1000);
+    return () => { on = false; clearInterval(id); };
+  }, []);
+  if (!o) return null;
+  const at = new Date(o.fetched_utc).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  return (
+    <p style={{ margin: 0 }} title="Midpoint of the best buy and sell prices. Relegation or expulsion for any reason counts, even if an expulsion is later overturned.">
+      Chance of relegation this season: <b className="num" style={{ fontSize: 20 }}>{P(o.p)}</b>{" "}
+      <span className="muted" style={{ fontSize: 13 }}>Polymarket prediction market, updated {at} UK time</span>
+    </p>
+  );
+}
+
+/** The predicted table. `out`: a team relegated by a ruling, listed last without a points forecast. */
+function TeamTable({ teams, lo, hi, attR, defR, out }: {
+  teams: TeamRow[]; lo: number; hi: number; attR: (t: TeamRow) => number; defR: (t: TeamRow) => number; out?: number;
+}) {
+  const [open, setOpen] = useState<number | null>(null);
+  const T = teams.length;
+  return (
+    <div className="tablewrap">
+      <table className="t">
+        <thead>
+          <tr>
+            <th title="Ordered by expected final points">#</th><th>Team</th><th className="r">P</th><th className="r">Pts</th>
+            <th>Final points</th><th className="r">Exp</th>
+            <th className="r" title="Attack rating, rank of 20">Att</th><th className="r" title="Defence rating, rank of 20">Def</th>
+            <th style={{ textAlign: "center" }}>Title</th><th style={{ textAlign: "center" }}>Top 4</th><th style={{ textAlign: "center" }}>Down</th>
+          </tr>
+        </thead>
+        <tbody>
+          {teams.map((t, i) => (
+            <Fragment key={t.id}>
+              <tr onClick={() => setOpen(open === t.id ? null : t.id)} className={i === 3 || i === T - 4 ? "cut" : undefined} style={{ cursor: "pointer" }}
+                title="Click for the chance of each final position">
+                <td className="muted num">{i + 1}</td>
+                <td><b>{t.name}</b></td>
+                <td className="r num muted">{t.played}</td>
+                <td className="r num">{t.pts_now}</td>
+                <td>{t.id === out ? <span className="muted">relegated by ruling</span> : <RangeBar t={t} lo={lo} hi={hi} />}</td>
+                <td className="r num">{t.id === out ? <span className="muted">–</span> : <b>{Math.round(t.exp_pts)}</b>}</td>
+                <td className="r num muted">{t.att == null ? "–" : attR(t)}</td>
+                <td className="r num muted">{t.def == null ? "–" : defR(t)}</td>
+                {([t.p_title, t.p_top4, t.p_releg] as const).map((p, j) => (
+                  <td key={j} style={{ textAlign: "center" }}><span className="cell num" style={{ ...tint(p < 0.005 ? 0 : 0.08 + 0.85 * p), cursor: "inherit" }}>{p === 1 && t.id === out ? "100%" : P(p)}</span></td>
+                ))}
+              </tr>
+              {open === t.id && t.id !== out && (
+                <tr><td colSpan={11} style={{ background: "var(--panel-2)" }}>
+                  <div style={{ padding: "8px 4px" }}>
+                    <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}><b>{t.name}</b>: chance of each final position ·
+                      average finish {t.exp_pos.toFixed(1)} · 80% range {t.p10}–{t.p90} points · <a {...linkTo("fixtures")}>next fixtures →</a></div>
+                    <PosDist t={t} />
+                  </div>
+                </td></tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function Table() {
   const { v: lt, err } = useJson<LeagueTable>("/data/league_table.json");
-  const [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     const sub = window.location.hash.slice(1);
     if (lt && sub) setTimeout(() => document.getElementById(sub)?.scrollIntoView({ behavior: "smooth" }), 60);
@@ -99,6 +173,10 @@ export default function Table() {
     return (t: TeamRow) => o.indexOf(t.id) + 1;
   };
   const attR = rank("att"), defR = rank("def");
+  const wi = lt.what_if_relegated;
+  const wiTeam = wi && lt.teams.find((t) => t.id === wi.id);
+  const wiRows = wi && wiTeam && [...lt.teams.filter((t) => t.id !== wi.id), wiTeam]
+    .map((t) => ({ ...t, ...wi.teams.find((w) => w.id === t.id) }));
   const relBin = bt.reliability_k16.p_bottom3.reduce((a, b) => (Math.abs(b.pred - 0.2) < Math.abs(a.pred - 0.2) ? b : a));
   const leagues = bt.leagues.map((l) => LEAGUE[l] ?? l).join(", ");
   const H = (id: string) => <span className="no">A{APPENDIX.findIndex(([k]) => k === id) + 1}</span>;
@@ -114,53 +192,24 @@ export default function Table() {
           {lt.meta.note ? ` · ${lt.meta.note}` : ""}</div>
       </header>
 
-      <div className="tablewrap">
-        <table className="t">
-          <thead>
-            <tr>
-              <th title="Ordered by expected final points">#</th><th>Team</th><th className="r">P</th><th className="r">Pts</th>
-              <th>Final points</th><th className="r">Exp</th>
-              <th className="r" title="Attack rating, rank of 20">Att</th><th className="r" title="Defence rating, rank of 20">Def</th>
-              <th style={{ textAlign: "center" }}>Title</th><th style={{ textAlign: "center" }}>Top 4</th><th style={{ textAlign: "center" }}>Down</th>
-            </tr>
-          </thead>
-          <tbody>
-            {lt.teams.map((t, i) => (
-              <Fragment key={t.id}>
-                <tr onClick={() => setOpen(open === t.id ? null : t.id)} className={i === 3 || i === T - 4 ? "cut" : undefined} style={{ cursor: "pointer" }}
-                  title="Click for the chance of each final position">
-                  <td className="muted num">{i + 1}</td>
-                  <td><b>{t.name}</b></td>
-                  <td className="r num muted">{t.played}</td>
-                  <td className="r num">{t.pts_now}</td>
-                  <td><RangeBar t={t} lo={lo} hi={hi} /></td>
-                  <td className="r num"><b>{Math.round(t.exp_pts)}</b></td>
-                  <td className="r num muted">{t.att == null ? "–" : attR(t)}</td>
-                  <td className="r num muted">{t.def == null ? "–" : defR(t)}</td>
-                  {([t.p_title, t.p_top4, t.p_releg] as const).map((p, j) => (
-                    <td key={j} style={{ textAlign: "center" }}><span className="cell num" style={{ ...tint(p < 0.005 ? 0 : 0.08 + 0.85 * p), cursor: "inherit" }}>{P(p)}</span></td>
-                  ))}
-                </tr>
-                {open === t.id && (
-                  <tr><td colSpan={11} style={{ background: "var(--panel-2)" }}>
-                    <div style={{ padding: "8px 4px" }}>
-                      <div className="muted" style={{ fontSize: 13, marginBottom: 4 }}><b>{t.name}</b>: chance of each final position ·
-                        average finish {t.exp_pos.toFixed(1)} · 80% range {t.p10}–{t.p90} points · <a {...linkTo("fixtures")}>next fixtures →</a></div>
-                      <PosDist t={t} />
-                    </div>
-                  </td></tr>
-                )}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <TeamTable teams={lt.teams} {...{ lo, hi, attR, defR }} />
       <div className="legend muted" style={{ fontSize: 13, display: "flex", gap: 20, flexWrap: "wrap" }}>
         <span><svg width="12" height="12"><circle cx="6" cy="6" r="5" fill="var(--series-1)" /></svg> expected final points</span>
         <span><svg width="30" height="10"><line x1="4" x2="26" y1="5" y2="5" stroke="var(--series-2)" strokeOpacity=".45" strokeWidth="8" strokeLinecap="round" /></svg> 80% range</span>
         <span><svg width="6" height="14"><line x1="3" x2="3" y1="1" y2="13" stroke="var(--faint)" strokeWidth="2" /></svg> points now</span>
         <span>Att / Def: rating rank of {T} · Down: relegated · click a team for its position chances</span>
       </div>
+
+      {wiTeam && wiRows && (
+        <section id="city-relegated" className="grid" style={{ gap: 12 }}>
+          <h2 style={{ margin: 0 }}>If {wiTeam.name} are relegated</h2>
+          <CityChance />
+          <p style={{ margin: 0 }}>The same simulated seasons, with {wiTeam.name} sent down by a ruling. They take one of the three
+            relegation places, everyone who finished below them moves up one, and only two other teams go down. Results against them
+            still count.</p>
+          <TeamTable teams={wiRows} {...{ lo, hi, attR, defR }} out={wiTeam.id} />
+        </section>
+      )}
 
       <article className="article">
         <h2>How it works</h2>
@@ -263,7 +312,7 @@ export default function Table() {
           <li>Ratings update when a match's xG arrives, so results from the latest gameweek can be in the table before they are in the
             ratings{lt.meta.note ? ` (here: ${lt.meta.note})` : ""}.</li>
           <li>Rating uncertainty is a single <i>σ</i> for every team and every point in the season, chosen on past seasons.</li>
-          <li>Points deductions and other off-pitch decisions are not modelled.</li>
+          <li>Points deductions and other off-pitch decisions are not modelled in the main table{wiTeam ? `; the second table assumes ${wiTeam.name} go down and says nothing about how likely that is` : ""}.</li>
           <li>Closing odds remain better at every checkpoint: the market sees team news and information the ratings do not.</li>
         </ul>
       </article>

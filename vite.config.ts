@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 import { fmtDate, parsePost, slugFromFile, sortPosts, type Post } from "./src/blogParse";
+import { cityOddsResponse } from "./src/cityOdds";
 import { liveSummary, type SummaryData } from "./src/staticSummary";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -134,8 +135,24 @@ const ALLOWED = [
   /^\/api\/fpl\/leagues-classic\/\d{1,10}\/standings\/$/,
 ];
 
+// Local development version of functions/api/city-relegation.ts (same code).
+function cityOdds(): Plugin {
+  return {
+    name: "xfpl-city-odds",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use("/api/city-relegation", async (_req, res) => {
+        const r = await cityOddsResponse();
+        res.statusCode = r.status;
+        r.headers.forEach((v, k) => res.setHeader(k, v));
+        res.end(await r.text());
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [dropDrafts(), react(), pages()],
+  plugins: [dropDrafts(), react(), pages(), cityOdds()],
   base: "/",   // absolute asset URLs: pages live at /<slug> paths
   server: {
     proxy: {
