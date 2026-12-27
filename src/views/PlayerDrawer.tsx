@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { fmtStat, percentile, STAT, statValue, useStats, type RecentMatch, type Window } from "../stats";
+import { fmtStat, percentile, STAT, statValue, useStats, type RecentMatch } from "../stats";
 import { fixtureKey, fmt, partsInPoints, pct, useApp, useStored } from "../data";
 import { PmfBars, PosChip, StatusChip } from "../ui";
 
@@ -174,7 +174,7 @@ function RecentForm({ id }: { id: number }) {
 
 const SEASON_GROUPS: Record<string, string[]> = {
   Attack: ["g", "uxg", "npxg", "shots", "sot", "big", "xgps"],
-  Creation: ["a", "uxa", "kp", "xgchain", "xgbuildup", "cre"],
+  Creation: ["a", "uxa", "kp", "cre"],
   Defence: ["dc", "dc_hits", "cbi", "tkl", "rec", "cs", "fxgc"],
   FPL: ["pts", "bonus", "bps", "ict", "yc"],
 };
@@ -184,27 +184,25 @@ const GK_GROUPS: Record<string, string[]> = {
 };
 const MIN_MINS = 270;
 
-/** Season (or last-four) totals or per-90 rates, each with its percentile among players in the same position. */
+/** Season totals or per-90 rates, each with its percentile among players in the same position. */
 function SeasonStats({ id }: { id: number }) {
   const { doc } = useStats();
-  const [w, setW] = useStored<Window>("drawer:window", "season");
   const [per90, setPer90] = useStored<boolean>("drawer:per90", true);
   const sp = doc?.players.find((x) => x.id === id);
-  const peers = useMemo(() => (doc && sp ? doc.players.filter((x) => x.pos === sp.pos && (x.s[w].mins ?? 0) >= MIN_MINS) : []), [doc, sp, w]);
+  const peers = useMemo(() => (doc && sp ? doc.players.filter((x) => x.pos === sp.pos && (x.s.season.mins ?? 0) >= MIN_MINS) : []), [doc, sp]);
   if (!doc || !sp || !(sp.s.season.mins ?? 0)) return null;
   const groups = sp.pos === "GKP" ? GK_GROUPS : SEASON_GROUPS;
-  const enough = (sp.s[w].mins ?? 0) >= MIN_MINS;
+  const enough = (sp.s.season.mins ?? 0) >= MIN_MINS;
   return (
     <div style={{ marginTop: 18 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h3 style={{ margin: 0 }}>Underlying stats</h3>
         <span className="row" style={{ gap: 6 }}>
-          <span className="seg">{(["season", "last4"] as const).map((x) => <button key={x} className={w === x ? "on" : ""} onClick={() => setW(x)}>{x === "season" ? "season" : "last 4 GWs"}</button>)}</span>
           <span className="seg"><button className={!per90 ? "on" : ""} onClick={() => setPer90(false)}>total</button><button className={per90 ? "on" : ""} onClick={() => setPer90(true)}>per 90</button></span>
         </span>
       </div>
       <p className="faint" style={{ margin: "4px 0 8px", fontSize: 12 }}>
-        {sp.s[w].mins ?? 0} minutes. Bars show the percentile among {sp.pos === "GKP" ? "goalkeepers" : sp.pos === "DEF" ? "defenders" : sp.pos === "MID" ? "midfielders" : "forwards"} with {MIN_MINS}+ minutes{enough ? "" : " (too few minutes to rank him)"}.
+        {sp.s.season.mins ?? 0} minutes. Bars show the percentile among {sp.pos === "GKP" ? "goalkeepers" : sp.pos === "DEF" ? "defenders" : sp.pos === "MID" ? "midfielders" : "forwards"} with {MIN_MINS}+ minutes{enough ? "" : " (too few minutes to rank him)"}.
       </p>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
         {Object.entries(groups).map(([g, keys]) => (
@@ -212,8 +210,8 @@ function SeasonStats({ id }: { id: number }) {
             <div className="nav-label" style={{ margin: "0 0 4px" }}>{g}</div>
             {keys.map((k) => {
               const def = STAT.get(k)!;
-              const x = statValue(sp, w, k, per90);
-              const pc = enough && x !== null ? percentile(peers.map((q) => statValue(q, w, k, per90)).filter((y): y is number => y !== null), x, def.low) : null;
+              const x = statValue(sp, k, per90);
+              const pc = enough && x !== null ? percentile(peers.map((q) => statValue(q, k, per90)).filter((y): y is number => y !== null), x, def.low) : null;
               return (
                 <div key={k} title={def.desc} style={{ display: "grid", gridTemplateColumns: "1fr 54px 60px", alignItems: "center", gap: 6, fontSize: 12.5, padding: "1px 0" }}>
                   <span className="muted">{def.label}{per90 && def.per90 ? <span className="faint">/90</span> : ""}</span>
@@ -227,7 +225,7 @@ function SeasonStats({ id }: { id: number }) {
           </div>
         ))}
       </div>
-      <p className="faint" style={{ margin: "6px 0 0", fontSize: 11.5 }}>xG, xA, shots, key passes, xGChain and xGBuildup from Understat; the rest from FPL. These are what happened; the forecast above is what the model expects.</p>
+      <p className="faint" style={{ margin: "6px 0 0", fontSize: 11.5 }}>xG, xA, shots and key passes from Understat; the rest from FPL. These are what happened; the forecast above is what the model expects.</p>
     </div>
   );
 }

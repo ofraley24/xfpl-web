@@ -2,12 +2,11 @@
 import { useEffect, useState } from "react";
 import type { Pos, Standin } from "./types";
 
-export type Window = "season" | "last4";
 export type Totals = Record<string, number | null>;
 
 export interface StatPlayer {
   id: number; name: string; team: number; pos: Pos; price: number; own: number; status: string; form: number;
-  s: Record<Window, Totals>;
+  s: { season: Totals };   // the sheet also has the last four gameweeks, which the site no longer shows
   shots: [number, number, number, string, number, number, boolean][]; // x, y, xG, result (G/S/M/B/P), minute, gw, penalty
   recent?: RecentMatch[];   // last six team fixtures, most recent first
 }
@@ -17,11 +16,11 @@ export interface RecentMatch {
 }
 export interface StatTeam {
   id: number; name: string; short: string;
-  s: Record<Window, Totals>;
+  s: { season: Totals };
   ratings: { gw: number; att: number; def: number; xgf: number; xga: number; next?: boolean }[];
 }
 export interface StatsDoc {
-  season: string; through_gw: number; windows: Record<Window, number[]>; generated_utc: string;
+  season: string; through_gw: number; generated_utc: string;
   notes: Record<string, string>; players: StatPlayer[]; teams: StatTeam[];
   understat_standin?: Standin | null;
 }
@@ -101,19 +100,10 @@ export const PLAYER_STATS: StatDef[] = [
 ];
 export const STAT = new Map(PLAYER_STATS.map((s) => [s.key, s]));
 
-export const GROUPS: Record<string, string[]> = {
-  Overview: ["mins", "apps", "pts", "ppg", "g", "a", "uxg", "uxa", "bonus", "price", "own"],
-  Shooting: ["shots", "sot", "sotp", "big", "g", "npxg", "uxg", "gmxg", "xgps", "conv"],
-  Creating: ["a", "uxa", "fxa", "kp", "xgchain", "xgbuildup", "cre"],
-  Defending: ["mins", "cs", "gc", "fxgc", "cbi", "tkl", "rec", "dc", "dc_hits"],
-  Goalkeeping: ["mins", "saves", "gc", "fxgc", "gp", "cs", "pen_saved", "bonus"],
-  FPL: ["pts", "ppg", "bonus", "bps", "ict", "inf", "cre", "thr", "fxg", "fxa", "yc", "price", "own", "form"],
-};
-
-/** Value of a stat for a player in a window, optionally per 90 minutes. */
-export function statValue(p: StatPlayer, w: Window, key: string, per90: boolean): number | null {
+/** Value of a stat for a player this season, optionally per 90 minutes. */
+export function statValue(p: StatPlayer, key: string, per90: boolean): number | null {
   const d = STAT.get(key)!;
-  const t = p.s[w];
+  const t = p.s.season;
   const x = d.get ? d.get(t, p) : t[key] ?? null;
   if (x === null || !Number.isFinite(x)) return null;
   if (per90 && d.per90) {
@@ -129,32 +119,6 @@ export function fmtStat(key: string, x: number | null, per90: boolean) {
   if (d?.pct) return `${(100 * x).toFixed(0)}%`;
   const dp = per90 && d?.per90 ? Math.max(2, d?.dp ?? 2) : d?.dp ?? 2;
   return x.toFixed(dp);
-}
-
-export interface TeamStatDef { key: string; label: string; desc: string; dp: number; low?: boolean; get?: (t: Totals) => number | null; perGame?: boolean }
-export const TEAM_STATS: TeamStatDef[] = [
-  { key: "mp", label: "MP", desc: "Matches played", dp: 0 },
-  { key: "pts", label: "Pts", desc: "League points", dp: 0, perGame: true },
-  { key: "xpts", label: "xPts", desc: "Expected points from the chances created and conceded (Understat)", dp: 1, perGame: true },
-  { key: "luck", label: "Pts−xPts", desc: "Points above expectation", dp: 1, get: (t) => v(t, "pts") - v(t, "xpts") },
-  { key: "gf", label: "GF", desc: "Goals for", dp: 0, perGame: true },
-  { key: "xg", label: "xG", desc: "Expected goals for", dp: 1, perGame: true },
-  { key: "ga", label: "GA", desc: "Goals against", dp: 0, low: true, perGame: true },
-  { key: "xga", label: "xGA", desc: "Expected goals against", dp: 1, low: true, perGame: true },
-  { key: "npxgd", label: "npxGD", desc: "Non-penalty expected goal difference", dp: 1, perGame: true, get: (t) => v(t, "npxg") - v(t, "npxga") },
-  { key: "cs", label: "CS", desc: "Clean sheets", dp: 0 },
-  { key: "ppda", label: "PPDA", desc: "Opponent passes per defensive action: lower = more pressing", dp: 1, low: true },
-  { key: "oppda", label: "PPDA allowed", desc: "Own passes per opponent defensive action: higher = pressed less", dp: 1 },
-  { key: "deep", label: "Deep", desc: "Passes completed within ~20 m of goal", dp: 0, perGame: true },
-  { key: "deep_allowed", label: "Deep allowed", desc: "Opponent deep completions", dp: 0, low: true, perGame: true },
-];
-
-export function teamValue(t: StatTeam, w: Window, key: string, perGame: boolean): number | null {
-  const d = TEAM_STATS.find((s) => s.key === key)!;
-  const x = d.get ? d.get(t.s[w]) : t.s[w][key] ?? null;
-  if (x === null) return null;
-  const mp = t.s[w].mp ?? 0;
-  return perGame && d.perGame && mp > 0 ? x / mp : x;
 }
 
 /** Percentile rank (0..1) of x among values (higher = better unless low). */

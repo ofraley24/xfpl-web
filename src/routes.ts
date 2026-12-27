@@ -53,9 +53,9 @@ export const ROUTE_META: RouteMeta[] = [
   {
     key: "stats", path: "/fpl-player-stats",
     title: "FPL player stats: xG, shot maps and underlying numbers · Quantitative FPL",
-    description: "What has happened this FPL season: FPL's numbers, shot data and xG, team ratings, shot maps and percentiles for every player.",
+    description: "Premier League stats in pictures: team strengths, goals against xG, shot maps, assists against xA, defensive actions and keepers, for the whole season.",
     h1: "FPL player stats",
-    summary: "What has actually happened this season: FPL's numbers, shot data and the model's team ratings, with an illustrated figures report, shot maps and percentiles.",
+    summary: "The season in pictures: every team's attack and defence strength, goals against expected goals, shot maps, chances created, defensive actions and goalkeepers.",
   },
   {
     key: "compare", path: "/compare-fpl-players",
