@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { FollowCard, FollowIcon, FollowSide } from "./follow";
-import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived } from "./data";
+import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived, type EarlyOffer } from "./data";
 import type { XpMode } from "./types";
-import type { Forecast } from "./types";
+import type { EarlyNote, Forecast } from "./types";
+import { EarlyBar } from "./early";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
 import Events from "./views/Events";
@@ -28,6 +29,8 @@ const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: "Read", items: [["blog", "Deep dives"]] },
 ];
 export type Route = RouteKey;
+// the pages the early forecast can be switched on for; every other page always shows the published one
+const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "optimiser", "compare"]);
 
 const NAV_EVENT = "xfpl:navigate";
 
@@ -91,15 +94,35 @@ function useRoute(): Route {
 export default function App() {
   const [d, setD] = useState<Derived | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<EarlyNote | null>(null);
+  const [wantGw, setWantGw] = useStored<number>("early", 0);   // the gameweek whose early forecast was chosen: the choice ends with it
+  const [earlyD, setEarlyD] = useState<Derived | null>(null);
+  const [earlyErr, setEarlyErr] = useState(false);
+  const route = useRoute();
+  const want = !!note && wantGw === note.deadline_gw;
   useEffect(() => {
     fetch("/data/forecast.json")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((fc: Forecast) => setD(derive(fc)))
       .catch((e) => setErr(String(e)));
+    fetch("/data/early.json").then((r) => (r.ok ? r.json() : null)).then(setNote).catch(() => { /* none on offer */ });
   }, []);
+  // the early forecast is loaded the first time it is asked for
+  useEffect(() => {
+    if (!note || !want || earlyD) return;
+    let stop = false;
+    setEarlyErr(false);
+    fetch("/data/early_forecast.json")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((fc: Forecast) => { if (!stop) setEarlyD(derive(fc)); })
+      .catch(() => { if (!stop) { setEarlyErr(true); setWantGw(0); } });
+    return () => { stop = true; };
+  }, [note, want, earlyD, setWantGw]);
   if (err) return <main><div className="panel">Could not load <code>data/forecast.json</code> ({err}). Run <code>npm run sync-data</code>.</div></main>;
   if (!d) return <main><div className="muted">Loading forecast…</div></main>;
-  return <Loaded d={d} />;
+  const on = want && !!earlyD && PLANNING.has(route);
+  const early: EarlyOffer | null = note && { note, on: want && !!earlyD, busy: want && !earlyD, err: earlyErr, set: (x) => setWantGw(x ? note.deadline_gw : 0) };
+  return <Loaded key={on ? "early" : "live"} d={on ? earlyD! : d} official={d} early={early} route={route} />;
 }
 
 function Countdown({ iso }: { iso: string }) {
@@ -111,12 +134,12 @@ function Countdown({ iso }: { iso: string }) {
   return <span className="countdown">{d > 0 ? `${d}d ` : ""}{h}h {String(m).padStart(2, "0")}m</span>;
 }
 
-function Loaded({ d: d0 }: { d: Derived }) {
-  const route = useRoute();
+function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: Derived; early: EarlyOffer | null; route: Route }) {
   const fullAvailable = hasFullModel(d0.fc);
   const [modeStored, setMode] = useStored<XpMode>("xpmode2", "full"); // new key: earlier visits stored the old "start" default
   const mode: XpMode = fullAvailable ? modeStored : "start";
   const d = useMemo(() => withMode(d0, mode), [d0, mode]);
+  const official = useMemo(() => (o0 === d0 ? d : withMode(o0, mode)), [o0, d0, d, mode]);
   const first = d.gws[0], last = d.gws[d.gws.length - 1];
   const [rng, setRng] = useStored<[number, number]>(`range:${d.fc.deadline_gw}`, [first, Math.min(last, first + 5)]);
   const [excludedArr, setExcluded] = useStored<string[]>(`excluded:${d.fc.deadline_gw}`, []);
@@ -135,6 +158,8 @@ function Loaded({ d: d0 }: { d: Derived }) {
   const excluded = useMemo(() => new Set(excludedArr), [excludedArr]);
   const state: AppState = {
     d,
+    official,
+    early,
     from: Math.max(first, rng[0]),
     to: Math.min(last, rng[1]),
     setRange: (a, b) => setRng([a, b]),
@@ -209,6 +234,7 @@ function Loaded({ d: d0 }: { d: Derived }) {
           </div>
         </aside>
         <main className={narrow ? "narrow" : ""}>
+          {early && (route === "overview" || PLANNING.has(route)) && <EarlyBar planning={route !== "overview"} />}
           {route === "overview" && <Overview />}
           {route === "planner" && <Planner />}
           {route === "events" && <Events />}

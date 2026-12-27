@@ -88,6 +88,11 @@ export interface Fixture {
   cs_away?: number | null;
 }
 
+/** `played` of the `matches` in gameweek `gw` were over; `no_detail` of those had no shot and line-up data yet. */
+export interface EarlySeen { gw: number; matches: number; played: number; no_detail?: number }
+/** public/data/early.json: the early forecast on offer, or null. */
+export type EarlyNote = EarlySeen & { deadline_gw: number; generated_utc: string };
+
 export interface Standin { matches: number; fpl_fixtures: number[]; rounds: number[]; note: string }
 
 export interface Forecast {
@@ -97,6 +102,8 @@ export interface Forecast {
   season: string;
   deadline_gw: number;
   deadline_utc: string;
+  /** Only in an early forecast: which matches of the gameweek in progress it has seen. */
+  early?: EarlySeen;
   gameweeks: number[];
   snapshot_utc: string;
   generated_utc: string;

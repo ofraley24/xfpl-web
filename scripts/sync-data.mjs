@@ -1,7 +1,7 @@
 // Copy the newest forecast JSON from the research repo (../xFPL/data/forecasts) to public/data/forecast.json.
 // Forecast files are data, not code: public/data is gitignored.
-import { readdirSync, copyFileSync, mkdirSync, existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { readdirSync, readFileSync, writeFileSync, copyFileSync, mkdirSync, existsSync, rmSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
 const src = resolve(process.env.XFPL_FORECASTS ?? "../xFPL/data/forecasts");
 const dst = resolve("public/data");
@@ -29,6 +29,21 @@ if (m) {
 }
 copyFileSync(join(src, latest), join(dst, "forecast.json"));
 console.log(`sync-data: ${latest} -> public/data/forecast.json`);
+
+// The early forecast (xFPL/pipeline/early_forecast.py), kept apart from the live one: offered only while it is for a later deadline.
+// early.json is a small note for the site (null when there is none), so the forecast itself is loaded only when asked for.
+const earlyDir = resolve(process.env.XFPL_EARLY ?? join(dirname(src), "forecasts_early"));
+const earlyFile = existsSync(earlyDir) ? readdirSync(earlyDir).filter((f) => /^forecast_.*\.json$/.test(f)).sort().pop() : undefined;
+const early = earlyFile && JSON.parse(readFileSync(join(earlyDir, earlyFile), "utf8"));
+const live = JSON.parse(readFileSync(join(dst, "forecast.json"), "utf8"));
+if (early?.early && early.deadline_utc > live.deadline_utc) {
+  copyFileSync(join(earlyDir, earlyFile), join(dst, "early_forecast.json"));
+  writeFileSync(join(dst, "early.json"), JSON.stringify({ ...early.early, deadline_gw: early.deadline_gw, generated_utc: early.generated_utc }));
+  console.log(`sync-data: ${earlyFile} -> public/data/early_forecast.json`);
+} else {
+  writeFileSync(join(dst, "early.json"), "null");
+  rmSync(join(dst, "early_forecast.json"), { force: true });
+}
 
 // stats sheet: newest stats_<season>.json -> public/data/stats.json
 const stats = readdirSync(src).filter((f) => /^stats_.*\.json$/.test(f)).sort();

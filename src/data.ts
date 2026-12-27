@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import type { Forecast, Player, PlayerFixture, Pos, Team, Fixture, XpMode, Pmf } from "./types";
+import type { EarlyNote, Forecast, Player, PlayerFixture, Pos, Team, Fixture, XpMode, Pmf } from "./types";
 
 export const POSITIONS: Pos[] = ["GKP", "DEF", "MID", "FWD"];
 export const SQUAD_SHAPE: Record<Pos, number> = { GKP: 2, DEF: 5, MID: 5, FWD: 3 };
@@ -147,8 +147,12 @@ export function useStored<T>(key: string, initial: T): [T, (v: T | ((old: T) => 
 }
 
 // ---------------------------------------------------------------- app-wide context
+export interface EarlyOffer { note: EarlyNote; on: boolean; busy: boolean; err: boolean; set: (on: boolean) => void }
 export interface AppState {
   d: Derived;
+  /** The published forecast, also while the early one is shown: live scores are always measured against it. */
+  official: Derived;
+  early: EarlyOffer | null;
   from: number;
   to: number;
   setRange: (from: number, to: number) => void;

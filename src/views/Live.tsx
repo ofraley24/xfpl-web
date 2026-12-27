@@ -13,7 +13,7 @@ const REFRESH_MS = 60_000;
 
 /** Load a team's live gameweek and keep it fresh: every minute while a match is on and the tab is visible. */
 function useLiveScore(teamId: number) {
-  const { d } = useApp();
+  const { official: d } = useApp();
   const [raw, setRaw] = useState<LiveRaw | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -151,7 +151,7 @@ function privateLeagues(raw: LiveRaw): FplLeagueRef[] {
 
 /** A classic league live: every manager's score from their own picks, ranked on live totals. Click a row for the pitch. */
 export function MiniLeague({ raw }: { raw: LiveRaw }) {
-  const { d } = useApp();
+  const { official: d } = useApp();
   const leagues = privateLeagues(raw);
   const [stored, setStored] = useStored<number | null>("live:league", null);
   const fallback = [...leagues].sort((a, b) => ((a.rank_count ?? 999) <= 50 ? 0 : 1) - ((b.rank_count ?? 999) <= 50 ? 0 : 1))[0];
@@ -263,7 +263,7 @@ export default function LivePanel({ teamId }: { teamId: number }) {
 /** The forecast's gameweek once its deadline has passed: FPL's fixtures and live points, every minute while a match
  *  is still to finish (only while the tab is visible). null before the first answer. */
 function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null {
-  const { d } = useApp();
+  const { official: d } = useApp();
   const gw = d.fc.deadline_gw;
   const [v, setV] = useState<{ fixtures: FplFixture[]; live: FplLiveEl[] } | null>(null);
   useEffect(() => {
@@ -288,7 +288,7 @@ function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null
 
 /** The Overview from the deadline until the next forecast: your live score and mini-league, and how the model is doing. */
 export function LiveOverview() {
-  const { d } = useApp();
+  const { official: d } = useApp();
   const [imported] = useStored<ImportedTeam | null>("fpl:import", null);
   const gwLive = useGameweekLive();
   const gw = d.fc.deadline_gw;
