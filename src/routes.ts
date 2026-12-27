@@ -34,7 +34,7 @@ export const ROUTE_META: RouteMeta[] = [
     title: "FPL player props: goal, assist and clean sheet probabilities · Quantitative FPL",
     description: "The chance that each FPL player scores, assists, keeps a clean sheet, makes defensive contributions, earns bonus, makes saves or gets carded, fixture by fixture.",
     h1: "FPL player props",
-    summary: "Every way of scoring has its own model: goals, assists, clean sheets, defensive contributions, bonus, saves and cards. These are the chances each one happens, player by player and fixture by fixture, from the same simulated matches as expected points.",
+    summary: "Every way of scoring has its own model: goals, assists, clean sheets, defensive contributions, bonus, saves and cards. These are the chances each one happens, player by player and fixture by fixture, from the same simulated matches as expected points. Goals and assists are shown against betting odds.",
   },
   {
     key: "fixtures", path: "/fpl-fixture-difficulty",

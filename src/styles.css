@@ -470,3 +470,23 @@ table.record td:nth-child(even), table.record thead tr:last-child th:nth-child(e
 table.record .win { font-weight: 700; color: var(--accent); }
 table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
 @media (max-width: 480px) { table.record { font-size: 13px; } table.record th, table.record td { padding: 7px 3px; } table.record td:nth-child(even), table.record thead tr:last-child th:nth-child(even) { padding-left: 10px; } table.record .grp { font-size: 12.5px; } }
+
+/* ---- Player props */
+.seg.events { gap: 18px; } .explain .seg.events { margin-bottom: 16px; } .seg.events button { font-size: 15px; }
+.oddskey, .legend i.oddskey { width: 3px; height: 13px; border-radius: 1px; background: var(--text); }
+.pbar { display: grid; grid-template-columns: 24px minmax(210px, 270px) minmax(0, 1fr) 44px; gap: 12px; align-items: center; width: 100%; padding: 7px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.pbar.two { grid-template-columns: 24px minmax(210px, 270px) minmax(0, 1fr) 44px 44px; }
+.pbar:hover, .pbar.on { background: var(--panel-2); }
+.pbar .rank { color: var(--faint); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.pbar .who { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; } .pbar .who .faint { font-size: 12.5px; }
+.pbar .val, .pbar .odds { text-align: right; font-variant-numeric: tabular-nums; } .pbar .odds { color: var(--muted); }
+.props .track { position: relative; display: block; height: 16px; } .props .track i { display: block; height: 100%; background: var(--accent); border-radius: 0 2px 2px 0; }
+.props .track em { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--bg); }
+.pmore { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 8px 36px; padding: 14px 0 18px 36px; border-bottom: 1px solid var(--line-strong); }
+.pmore > div { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; gap: 10px; align-items: center; font-size: 13.5px; } .pmore .track { height: 10px; background: var(--panel-2); } .pmore b { text-align: right; } .pmore .btn { justify-self: start; }
+@media (max-width: 700px) {
+  .pbar, .pbar.two { grid-template-columns: 22px minmax(0, 1fr) 42px; gap: 4px 8px; } .pbar.two { grid-template-columns: 22px minmax(0, 1fr) 42px 42px; }
+  .pbar .rank { grid-row: 1; } .pbar .who { grid-row: 1; grid-column: 2; } .pbar .val { grid-row: 1; grid-column: 3; } .pbar .odds { grid-row: 1; grid-column: 4; } .pbar .track { grid-row: 2; grid-column: 2 / -1; height: 10px; }
+  .pmore { padding-left: 30px; } .seg.events { gap: 0 16px; } .seg.events button { font-size: 14px; }
+}
+.record.odds td:nth-child(n), .record.odds thead tr:last-child th:nth-child(n) { padding-left: 10px; } .record.odds td:first-child, .record.odds thead tr:last-child th:first-child { padding-left: 0; }

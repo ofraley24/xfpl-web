@@ -4,7 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { linkTo } from "../App";
 import { HorizonChart, PitChart, RatioChart, ReliabilityChart, ratioOf } from "../charts";
 import { useStored } from "../data";
-import { useEvidence, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence } from "../evidence";
+import BiasPlot, { type BiasSet } from "./BiasPlot";
+import { useEvidence, useJson, type Acc, type AvailabilityEvidence, type EvidenceSet, type FullEvidence } from "../evidence";
 
 const pct = (x: number, d = 0) => `${(100 * x).toFixed(d)}%`;
 const COLOR = { dev: "var(--series-1)", sealed: "var(--series-2)", live: "var(--series-3)" } as const;
@@ -15,8 +16,11 @@ const RMSE = [["Version 1", 2.964], ["Version 2", 2.953], ["Version 4", 2.917]] 
 const More = ({ title, children }: { title: string; children: ReactNode }) => <details className="maths"><summary>{title}</summary>{children}</details>;
 const Q = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => <section className="step"><h3 id={id}>{title}</h3>{children}</section>;
 
+interface GoalBias extends BiasSet { seasons: string[]; n: number }
+
 export default function Testing() {
   const { v: ev, err } = useEvidence();
+  const { v: goals } = useJson<GoalBias>("/data/goal_bias.json");   // the section is left out without the file
   const [stored, setKey] = useStored<SetKey>("testing:set", "dev");
   const [ready, setReady] = useState(false);
   useEffect(() => { if (ev) setReady(true); }, [ev]);
@@ -66,6 +70,14 @@ export default function Testing() {
           <p>Intervals resample players and matches together.</p>
         </More>
       </Q>
+
+      {goals?.model && (
+        <Q id="goals" title="Goals">
+          <p>Actual ÷ expected scorers, by the chance of scoring. Above 1, more scored than forecast; below 1, fewer.</p>
+          <BiasPlot set={goals} what="scoring" />
+          <p className="muted" style={{ fontSize: 13.5 }}>{goals.n.toLocaleString("en-GB")} outfield starts with a price in {goals.seasons.join(" and ")}, forecast by version 2, with 95% intervals. The odds' margin is fitted on the other season.</p>
+        </Q>
+      )}
 
       <Q id="ranges" title="Prediction ranges">
         <p>The 80% range contained {pct(s.pit.c80)} of results and the 50% range {pct(s.pit.c50)}.</p>
