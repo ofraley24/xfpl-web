@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { atLeast, gwPmf, quantile } from "../prob";
-import { FPL_PICK_TEAM_URL, FPL_TRANSFERS_URL, importTeam, type ImportedTeam } from "../fplTeam";
-import { BUDGET, fmt, gwXp, pct, POSITIONS, rangeXp, SQUAD_SHAPE, useApp, useStored } from "../data";
+import { FPL_PICK_TEAM_URL, FPL_TRANSFERS_URL, importStale, importTeam, type ImportedTeam } from "../fplTeam";
+import { BUDGET, fmt, gwXp, openGws, pct, POSITIONS, rangeXp, SQUAD_SHAPE, useApp, useStored } from "../data";
 import { useJson } from "../evidence";
 import { Pitch } from "../pitch";
 import { planTransfers, type Plan, type PlanAim } from "../planner";
@@ -15,7 +15,11 @@ import LivePanel from "./Live";
 export default function Squad() {
   const { d, from, to, excluded, squad: ids, setSquad, bank, setBank } = useApp();
   const squad = ids.map((id) => d.byId.get(id)!).filter(Boolean);
-  const gws = d.gws.filter((g) => g >= from && g <= to);
+  // only gameweeks that can still be changed: a locked one stays in the forecast file until the next forecast
+  const open = useMemo(() => openGws(d), [d]);
+  const inRange = open.filter((g) => g >= from && g <= to);
+  const gws = inRange.length ? inRange : open.slice(0, 1);
+  const lastGw = gws[gws.length - 1];
   const [gw, setGw] = useState(gws[0]);
   const shownGw = gws.includes(gw) ? gw : gws[0];
   const lineups = useMemo(() => gws.map((g) => bestLineup(squad, g, excluded)), [squad, gws, excluded]); // eslint-disable-line
@@ -43,7 +47,7 @@ export default function Squad() {
           <RangePicker />
         </div>
         <div className="kpis">
-          <div className="kpi"><div className="v num">{fmt(total)}</div><div className="l">expected points GW{from}–{to} (XI + captain)</div></div>
+          <div className="kpi"><div className="v num">{fmt(total)}</div><div className="l">expected points GW{gws[0]}{lastGw > gws[0] ? `–${lastGw}` : ""} (XI + captain)</div></div>
           <div className="kpi"><div className="v num">£{fmt(cost)}m</div><div className="l">squad value · £{fmt(BUDGET + bank - cost)}m left</div></div>
           <div className="kpi"><div className="v num">{squad.length}/15</div><div className="l">{problems.length ? problems.join(" · ") : "valid squad"}</div></div>
           <div className="kpi">
@@ -56,7 +60,7 @@ export default function Squad() {
         </div>
       </div>
 
-      <ImportPanel imported={imported} setImported={setImported} />
+      <ImportPanel imported={imported} setImported={setImported} lockedGw={open[0] - 1} />
 
       {imported && <LivePanel teamId={imported.teamId} />}
 
@@ -93,7 +97,7 @@ export default function Squad() {
                   <PosChip pos={p.pos} /><PlayerName p={p} /><StatusChip p={p} /><TeamShort id={p.team} />
                   <span className="spacer" />
                   <span className="num muted">£{fmt(p.price)}</span>
-                  <span className="num" style={{ width: 52, textAlign: "right" }}><b>{fmt(rangeXp(p, from, to, excluded))}</b></span>
+                  <span className="num" style={{ width: 52, textAlign: "right" }}><b>{fmt(rangeXp(p, gws[0], lastGw, excluded))}</b></span>
                   <button className="btn small" onClick={() => remove(p.id)} title="Remove">✕</button>
                 </div>
               ))}
@@ -106,13 +110,13 @@ export default function Squad() {
       </div>
 
       {imported && full && <PlanCard imported={imported} squad={squad} lineups={lineups} />}
-      {full && problems.length === 0 && <TransferPlanner squad={squad} />}
+      {full && problems.length === 0 && <TransferPlanner squad={squad} open={open} imported={imported} />}
       {full && <CaptainPanel lineup={lineups[0]} />}
       {full && <ChipPlanner lineups={lineups} />}
       <Notes>
         <li><b>Imports give your squad as of the last deadline{imported ? ` (GW${imported.gw})` : ""}.</b> FPL keeps transfers private until
           the next deadline, so re-importing before then gives the same squad. Make any transfers you have done since on this page,
-          or re-import after the GW{d.fc.deadline_gw} deadline.</li>
+          or re-import after the GW{open[0]} deadline.</li>
         <li>Your team id is the number in the address of your FPL Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/…
           The import reads the public team page only and never asks for your password.</li>
         <li>Each gameweek the best XI and captain are picked automatically from your squad's xP.</li>
@@ -170,7 +174,7 @@ function ChipPlanner({ lineups }: { lineups: GwLineup[] }) {
 }
 
 /** Import an FPL team by its public id (read-only, as of the last deadline). */
-function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null; setImported: (t: ImportedTeam | null) => void }) {
+function ImportPanel({ imported, setImported, lockedGw }: { imported: ImportedTeam | null; setImported: (t: ImportedTeam | null) => void; lockedGw: number }) {
   const { d, setSquad, setBank } = useApp();
   const [id, setId] = useState(imported ? String(imported.teamId) : "");
   const [busy, setBusy] = useState(false);
@@ -192,6 +196,7 @@ function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null;
       setBusy(false);
     }
   };
+  const stale = imported && importStale(imported, lockedGw);
   const names = (ids: number[]) => ids.map((x) => d.byId.get(x)?.name ?? `#${x}`).join(", ");
   return (
     <div className="panel">
@@ -213,7 +218,8 @@ function ImportPanel({ imported, setImported }: { imported: ImportedTeam | null;
             team value £{fmt(imported.valueFpl)}m{imported.freeHitReverted ? ` · Free Hit played in GW${imported.gw}, so this is the squad it reverts to (from GW${imported.gw - 1})` : imported.chip ? ` · ${imported.chip} played` : ""}.
             {imported.missing.length > 0 && <> Not in this forecast: {names(imported.missing)}.</>}
           </p>
-          {imported.gw < d.fc.deadline_gw && <p className="faint" style={{ margin: "4px 0 0", fontSize: 12 }}>Transfers since the GW{imported.gw} deadline aren't included <NoteRef n={1} /></p>}
+          {stale ? <p className="note" style={{ margin: "8px 0 0" }}>{stale}. Press <b>Re-import</b> to update it; just after a deadline FPL can take an hour to show the new squad.</p>
+            : <p className="faint" style={{ margin: "4px 0 0", fontSize: 12 }}>Transfers since the GW{imported.gw} deadline aren't included <NoteRef n={1} /></p>}
         </>
       ) : (
         <>
@@ -244,7 +250,7 @@ function PlanCard({ imported, squad, lineups }: { imported: ImportedTeam; squad:
     <div className="panel">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h3 style={{ margin: 0 }}>Make these changes on FPL</h3>
-        <span className="metric-note">compared with your GW{imported.gw} squad</span>
+        <span className="metric-note">compared with your GW{imported.freeHitReverted ? imported.gw - 1 : imported.gw} squad</span>
       </div>
       <div className="two" style={{ marginTop: 10 }}>
         <div>
@@ -301,17 +307,19 @@ function useFieldEo() {
 const AIM_LABEL: Record<PlanAim, string> = { xp: "Most points", protect: "Protect a lead", chase: "Chase a gap" };
 
 /** The best 0..N transfers over a window, weekly best XI + captain, hits netted off; the aim folds in the field. */
-function TransferPlanner({ squad }: { squad: Player[] }) {
+function TransferPlanner({ squad, open, imported }: { squad: Player[]; open: number[]; imported: ImportedTeam | null }) {
   const { d, excluded, bank, setSquad } = useApp();
-  const first = d.gws[0], last = d.gws[d.gws.length - 1];
-  const windows = [1, 3, 5, 8].filter((w) => first + w - 1 <= last || w === 1);
-  const [win, setWin] = useStored<number>("tf:window", 5);
+  const first = open[0], last = open[open.length - 1];
+  const stale = imported && importStale(imported, first - 1);
+  const windows = [...new Set([1, 3, 5, 8].map((w) => Math.min(w, open.length)))];
+  const [winStored, setWin] = useStored<number>("tf:window", 5);
+  const win = Math.min(winStored, open.length);
   const [maxT, setMaxT] = useStored<number>("tp:max", 2);
   const [free, setFree] = useStored<number>("fpl:free", 1);
   const [aim, setAim] = useStored<PlanAim>("tp:aim", "xp");
   const [target, setTarget] = useStored<number>("tp:target", 20);
   const { el, field, setField, eo } = useFieldEo();
-  const gws = d.gws.filter((g) => g >= first && g <= Math.min(last, first + win - 1));
+  const gws = open.filter((g) => g <= Math.min(last, first + win - 1));
   const [plans, setPlans] = useState<Plan[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [pick, setPick] = useState<number | null>(null);
@@ -342,6 +350,9 @@ function TransferPlanner({ squad }: { squad: Player[] }) {
         <h3 style={{ margin: 0 }}>Transfer planner, {span}</h3>
         {busy && <span className="metric-note">planning…</span>}
       </div>
+      {stale ? <p className="note">{stale}. Re-import it at the top of the page before using these suggestions.</p>
+        : imported?.freeHitReverted && <p className="note">You played your Free Hit in GW{imported.gw}, so your import is the GW{imported.gw - 1} squad
+          you get back, not the Free Hit one.</p>}
       <p className="sub" style={{ fontSize: 13 }}>The best set of up to {maxT} transfer{maxT === 1 ? "" : "s"} for the window, valued by your best XI and captain
         each week, after −4 for every transfer beyond your free ones. Expected points against the {fieldName} don't depend on who
         they own, but how far you can fall behind or pull ahead does: <b>Protect a lead</b> picks the plan likeliest to keep you within

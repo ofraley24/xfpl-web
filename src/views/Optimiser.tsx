@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { BUDGET, fmt, useApp, useStored } from "../data";
+import { useMemo, useState } from "react";
+import { BUDGET, fmt, openGws, useApp, useStored } from "../data";
 import { Pitch } from "../pitch";
 import { bestLineup, optimise } from "../squad";
 import type { Player } from "../types";
@@ -11,9 +11,11 @@ type Chip = "fh" | "wc";
  *  compared with your current squad. */
 export default function Optimiser() {
   const { d, excluded, squad: myIds, setSquad, bank } = useApp();
+  const open = useMemo(() => openGws(d), [d]);   // gameweeks whose deadline has not passed
   const [chip, setChip] = useStored<Chip>("chip:kind", "fh");
-  const [fhGw, setFhGw] = useStored<number>("chip:fhgw", d.gws[0]);
-  const [wcLen, setWcLen] = useStored<number>("chip:wclen", 5);
+  const [fhGw, setFhGw] = useStored<number>("chip:fhgw", open[0]);
+  const [wcStored, setWcLen] = useStored<number>("chip:wclen", 5);
+  const wcLen = Math.min(wcStored, open.length);
   const [budget, setBudget] = useStored<number>("opt:budget", BUDGET);
   const [benchW, setBenchW] = useStored<number>("opt:bench", 0.1);
   const [locked, setLocked] = useStored<number[]>("opt:locked", []);
@@ -26,9 +28,9 @@ export default function Optimiser() {
   const [shownGw, setShownGw] = useState<number | null>(null);
 
   const mine = myIds.map((id) => d.byId.get(id)).filter((p): p is Player => !!p);
-  const first = d.gws[0], last = d.gws[d.gws.length - 1];
-  const gw = d.gws.includes(fhGw) ? fhGw : first;
-  const wcGws = d.gws.filter((g) => g >= first && g <= Math.min(last, first + wcLen - 1));
+  const first = open[0], last = open[open.length - 1];
+  const gw = open.includes(fhGw) ? fhGw : first;
+  const wcGws = open.filter((g) => g >= first && g <= Math.min(last, first + wcLen - 1));
   const gwsFor = (c: Chip) => (c === "fh" ? [gw] : wcGws);
 
   const pool = (gws: number[]) => d.players.filter((p) => locked.includes(p.id) || (
@@ -52,8 +54,8 @@ export default function Optimiser() {
     setBusy(true);
     const out: { gw: number; fh: number }[] = [];
     const step = (i: number) => {
-      if (i >= d.gws.length) { setScan(out); setBusy(false); return; }
-      const g = d.gws[i];
+      if (i >= open.length) { setScan(out); setBusy(false); return; }
+      const g = open[i];
       const r = solve("fh", [g]);
       out.push({ gw: g, fh: r ? weekly(r.squad, [g]) : 0 });
       setScan([...out]);
@@ -90,9 +92,9 @@ export default function Optimiser() {
         <div className="row" style={{ gap: 14 }}>
           <div className="seg">{(["fh", "wc"] as const).map((k) => <button key={k} className={chip === k ? "on" : ""} onClick={() => { setChip(k); setRes(null); }}>{k === "fh" ? "Free Hit" : "Wildcard"}</button>)}</div>
           {chip === "fh"
-            ? <div className="seg">{d.gws.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setFhGw(g)}>GW{g}</button>)}</div>
+            ? <div className="seg">{open.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setFhGw(g)}>GW{g}</button>)}</div>
             : <div className="row" style={{ gap: 6 }}><span className="muted">horizon</span>
-              <div className="seg">{[3, 5, 8].filter((n) => n <= d.gws.length).map((n) => <button key={n} className={wcLen === n ? "on" : ""} onClick={() => setWcLen(n)}>{n} GWs</button>)}</div></div>}
+              <div className="seg">{[...new Set([3, 5, 8].map((n) => Math.min(n, open.length)))].map((n) => <button key={n} className={wcLen === n ? "on" : ""} onClick={() => setWcLen(n)}>{n} GWs</button>)}</div></div>}
         </div>
         <div className="row" style={{ marginTop: 8 }}>
           <label className="row" style={{ gap: 6 }}>budget £<input type="number" step={0.1} value={budget} onChange={(e) => setBudget(Number(e.target.value))} style={{ width: 80 }} />m</label>
@@ -114,7 +116,7 @@ export default function Optimiser() {
         </div>
       </div>
 
-      {scan && chip === "fh" && <FhScan rows={scan.map((r) => ({ ...r, mine: mine.length === 15 ? weekly(mine, [r.gw]) : null }))} total={d.gws.length} squadSize={mine.length} />}
+      {scan && chip === "fh" && <FhScan rows={scan.map((r) => ({ ...r, mine: mine.length === 15 ? weekly(mine, [r.gw]) : null }))} total={open.length} squadSize={mine.length} />}
 
       {ok && okGw !== null && (() => {
         const chipPts = weekly(ok.squad, ok.gws), minePts = mine.length === 15 ? weekly(mine, ok.gws) : null;

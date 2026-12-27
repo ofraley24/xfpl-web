@@ -17,6 +17,14 @@ export interface ImportedTeam {
   importedAt: string;
 }
 
+/** Why a saved import no longer matches the team on FPL, or null. `lockedGw` = the last gameweek whose deadline has passed. */
+export function importStale(t: ImportedTeam, lockedGw: number): string | null {
+  if (t.gw < lockedGw) return `This is your GW${t.gw} squad, and the GW${lockedGw} deadline has passed since`;
+  // imports saved before 18 Dec 2026 kept the Free Hit squad itself
+  if (t.chip === "freehit" && !t.freeHitReverted && t.gw > 1) return `This is your GW${t.gw} Free Hit squad, which FPL has since reverted`;
+  return null;
+}
+
 async function get<T>(path: string): Promise<T> {
   const r = await fetch(`/api/fpl/${path}`);
   if (r.status === 404) throw new Error("not found — check the team id");

@@ -58,6 +58,18 @@ export function derive(fc: Forecast): Derived {
   };
 }
 
+/** The forecast's gameweeks that can still be planned for, i.e. whose deadline has not passed. Until the next forecast is
+ *  published, the file's first gameweek is one already locked. The file has only the first deadline; later ones are 90 minutes
+ *  before the gameweek's first kick-off (FPL's rule). */
+export function openGws(d: Derived, now = Date.now()): number[] {
+  const open = d.gws.filter((g) => {
+    if (g === d.fc.deadline_gw) return new Date(d.fc.deadline_utc).getTime() > now;
+    const kos = d.fc.fixtures.filter((f) => f.gw === g).map((f) => new Date(f.kickoff).getTime()).filter(Number.isFinite);
+    return !kos.length || Math.min(...kos) - 90 * 60_000 > now;
+  });
+  return open.length ? open : d.gws.slice(-1);
+}
+
 // ---------------------------------------------------------------- xP mode: if he starts / full model
 export const hasFullModel = (fc: Forecast) => fc.players.some((p) => p.fixtures.some((f) => f.full));
 
