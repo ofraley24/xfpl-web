@@ -406,3 +406,30 @@ details.tables summary { cursor: pointer; color: var(--muted); font-weight: 600;
 .blog .post-body hr { border: 0; border-top: 1px solid var(--line); margin: 28px 0; }
 .blog .post-foot { margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; gap: 10px; }
 @media (max-width: 760px) { .blog h1 { font-size: 28px; } }
+
+/* ---- tabs within a page (ui.tsx Tabs) */
+.tabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 24px; background: var(--bg); border-bottom: 1px solid var(--line-strong); }
+.tabs button { border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; padding: 11px 0 9px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.tabs button:hover { color: var(--text); }
+.tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--good); vertical-align: middle; }
+.fpl-link { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; vertical-align: middle; color: var(--muted); }
+.fpl-link:hover { color: var(--accent); }
+@media (max-width: 1000px) { .mobile-bar { height: 60px; box-sizing: border-box; } .tabs { top: 60px; } }
+@media (max-width: 480px) { .tabs { gap: 0; justify-content: space-between; } .tabs button { font-size: 13.5px; } }
+
+/* ---- My squad: moving players on the pitch */
+.kit[draggable="true"] { cursor: grab; user-select: none; -webkit-user-select: none; }
+.kit.sel .nm { background: var(--accent); color: var(--accent-ink); }
+.kit.target .nm { box-shadow: 0 0 0 2px #f4d27a inset; }
+.kit.dim { opacity: .45; }
+.kit.empty { border: 1px dashed rgba(255,255,255,.7); background: rgba(0,0,0,.15); color: #fff; font: inherit; font-size: 11px; font-weight: 700; padding: 14px 0; }
+.kit.empty span { display: block; font-size: 22px; line-height: 1; font-weight: 400; }
+.kit.empty:hover { background: rgba(0,0,0,.3); }
+.movebar { position: sticky; bottom: 0; z-index: 10; background: var(--bg); border: 1px solid var(--line-strong); border-top: 3px solid var(--accent); padding: 10px 12px; }
+.picklist { display: grid; margin: 4px 0; }
+.picklist button { display: flex; align-items: center; gap: 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; padding: 7px 2px; cursor: pointer; text-align: left; }
+.picklist button:hover { background: var(--panel-2); }
+.picklist .num { min-width: 44px; text-align: right; }
+.linkish { border: 0; background: none; color: inherit; font: inherit; font-weight: 650; padding: 0; cursor: pointer; }
+@media (max-width: 480px) { .chipcap { display: block; font-size: 11.5px; } }

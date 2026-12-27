@@ -44,7 +44,7 @@ export default function SameXp() {
       <figcaption><b>Same xP, different stories.</b> Two {({ GKP: "goalkeepers", DEF: "defenders", MID: "midfielders", FWD: "forwards" } as const)[hi.p.pos]} with
         the same expected points in gameweek {gw} but very different distributions: one a boom-or-bust bet, the other a steady
         earner. Expected points are only the average; which one suits you depends on your rank.{" "}
-        <a href="#" onClick={(e) => { e.preventDefault(); go("squad"); }}>Plan with distributions in My squad →</a></figcaption>
+        <a href="#" onClick={(e) => { e.preventDefault(); go("squad"); }}>Plan your team in My squad →</a></figcaption>
     </figure>
   );
 }

@@ -1,5 +1,5 @@
 import { Tooltip } from "./Tooltip";
-import { useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { fmt, useApp } from "./data";
 import type { Player, Pos } from "./types";
 
@@ -206,4 +206,64 @@ export function StandinNote() {
   const s = d.fc.understat_standin;
   if (!s) return null;
   return <li>Understat is offline: shot and xG inputs for {gwList(s.rounds)} come from Opta data (FPL-Core-Insights), rescaled to Understat's level.</li>;
+}
+
+// ---- tabs within a page. Each has its own address (#id), so it can be linked to.
+/** The open tab: the address's #id if it names one, else `initial`. */
+export function useTab<T extends string>(ids: readonly T[], initial: () => T): [T, (t: T) => void] {
+  const fromHash = () => ids.find((x) => x === window.location.hash.slice(1));
+  const [tab, setTab] = useState<T>(() => fromHash() ?? initial());
+  useEffect(() => {
+    const on = () => { const t = fromHash(); if (t) setTab(t); };
+    const evs = ["popstate", "hashchange"];
+    evs.forEach((e) => window.addEventListener(e, on));
+    return () => evs.forEach((e) => window.removeEventListener(e, on));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = useCallback((t: T) => { window.history.replaceState(null, "", `#${t}`); setTab(t); }, []);
+  return [tab, open];
+}
+
+/** The tab bar stays in view while the page scrolls. Arrow keys move between tabs. */
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly { id: T; label: ReactNode }[]; value: T; onChange: (t: T) => void; label: string }) {
+  const bar = useRef<HTMLDivElement>(null);
+  const first = useRef(true);
+  // a tab opened from further down the page starts at its top, just under the bar
+  useLayoutEffect(() => {
+    if (first.current) { first.current = false; return; }
+    const panel = document.getElementById(`tab-panel-${value}`);
+    if (!bar.current || !panel) return;
+    const over = panel.getBoundingClientRect().top - bar.current.getBoundingClientRect().bottom;
+    if (over < 0) window.scrollBy(0, over - 14);
+  }, [value]);
+  const key = (e: KeyboardEvent) => {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = tabs[(tabs.findIndex((t) => t.id === value) + step + tabs.length) % tabs.length].id;
+    onChange(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+  return (
+    <div className="tabs" role="tablist" aria-label={label} ref={bar} onKeyDown={key}>
+      {tabs.map((t) => (
+        <button key={t.id} id={`tab-${t.id}`} role="tab" aria-selected={t.id === value} aria-controls={`tab-panel-${t.id}`} tabIndex={t.id === value ? 0 : -1}
+          className={t.id === value ? "on" : ""} onClick={() => onChange(t.id)}>{t.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function TabPanel({ id, children }: { id: string; children: ReactNode }) {
+  return <div className="grid" role="tabpanel" id={`tab-panel-${id}`} aria-labelledby={`tab-${id}`}>{children}</div>;
+}
+
+/** A small link to a page of the FPL website. */
+export function FplLink({ href, title }: { href: string; title: string }) {
+  return (
+    <a className="fpl-link" href={href} target="_blank" rel="noopener noreferrer" title={title} aria-label={title}>
+      <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M6.5 3H3v10h10V9.5M9.5 2.5h4v4M13.3 2.7 7.5 8.5" />
+      </svg>
+    </a>
+  );
 }

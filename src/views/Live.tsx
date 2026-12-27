@@ -40,22 +40,17 @@ const titleOf = (score: LiveScore, raw: LiveRaw) =>
 const LiveChip = () => <span className="chip" style={{ marginLeft: 8, background: "#00ff87", color: "#1a1a1a", verticalAlign: "middle" }}>● LIVE</span>;
 
 function Kpis({ score, rank }: { score: LiveScore; rank: Overall | null }) {
-  const provisional = score.players.some((p) => p.bonus > 0 && !p.bonusFinal && p.multiplier > 0);
   return (
-    <>
     <div className="kpis">
-      <div className="kpi"><div className="v num">{score.points}</div><div className="l">points{score.allDone ? "" : " now"}{provisional ? ", with provisional bonus" : ""}</div></div>
-      {!score.allDone && (
-        <div className="kpi">
-          <div className="v num">{score.projected != null ? fmt(score.projected, 0) : "–"}</div>
-          <div className="l">{score.projected != null ? `projected final · 80% range ${score.lo}–${score.hi}` : `no forecast for GW${score.gw}`}</div>
+      <div className="kpi"><div className="v num">{score.points}</div><div className="l">points{score.allDone ? "" : " now"}</div></div>
+      {!score.allDone && score.projected != null && <div className="kpi"><div className="v num">{fmt(score.projected, 0)}</div><div className="l">projected final ({score.lo}–{score.hi})</div></div>}
+      {rank?.nowRank != null && (
+        <div className="kpi" title={`${rank.nowRank.toLocaleString()}: FPL's live overall rank, updated a few times an hour`}>
+          <div className="v num">{fmtRank(rank.nowRank)}<Move from={rank.startRank} to={rank.nowRank} /></div>
+          <div className="l">overall rank{score.allDone ? "" : " now"}</div>
         </div>
       )}
-      <div className="kpi"><div className="v num">{score.fixturesDone}/{score.fixturesTotal}</div><div className="l">matches finished</div></div>
-      <div className="kpi"><div className="v num">{score.benchPoints}</div><div className="l">points on the bench</div></div>
     </div>
-    {rank && (rank.startRank != null || rank.nowRank != null || rank.nowTotal != null) && <div className="kpis" style={{ marginTop: 12 }}><RankKpis score={score} rank={rank} /></div>}
-    </>
   );
 }
 
@@ -104,7 +99,6 @@ function FinalDist({ score }: { score: LiveScore }) {
         <line x1={sx(mean) + bw / 2} x2={sx(mean) + bw / 2} y1={M.t - 6} y2={H - M.b} stroke="var(--series-2)" strokeWidth={2} />
         <text x={sx(mean) + bw / 2 + 4} y={M.t - 8} style={{ fill: "var(--muted)", fontSize: 11 }}>{fmt(mean, 0)} expected</text>
       </svg>
-      <p className="faint" style={{ fontSize: 12, margin: "2px 0 0" }}>Points now plus each player's forecast distribution for what is left, treated as independent; brighter bars are the 80% range.</p>
     </div>
   );
 }
@@ -114,28 +108,6 @@ function Move({ from, to }: { from: number | null; to: number }) {
   const move = from != null ? from - to : 0;
   if (!move) return null;
   return <span style={{ color: move > 0 ? "var(--good)" : "var(--bad)", fontSize: "0.5em", marginLeft: 6 }}>{move > 0 ? "▲" : "▼"} {fmtRank(Math.abs(move))}</span>;
-}
-
-/** Overall rank before the gameweek and now (FPL's live rank), and overall points now and projected. */
-function RankKpis({ score, rank }: { score: LiveScore; rank: Overall }) {
-  return (
-    <>
-      <div className="kpi" title={rank.startRank != null ? rank.startRank.toLocaleString() : undefined}>
-        <div className="v num">{rank.startRank != null ? fmtRank(rank.startRank) : "–"}</div>
-        <div className="l">overall rank before GW{score.gw}</div>
-      </div>
-      <div className="kpi" title={rank.nowRank != null ? `${rank.nowRank.toLocaleString()}: FPL's live overall rank, updated a few times an hour` : undefined}>
-        <div className="v num">{rank.nowRank != null ? fmtRank(rank.nowRank) : "–"}{rank.nowRank != null && <Move from={rank.startRank} to={rank.nowRank} />}</div>
-        <div className="l">{score.allDone ? "overall rank after the gameweek" : "overall rank now (FPL's live rank)"}</div>
-      </div>
-      {rank.nowTotal != null && (
-        <div className="kpi">
-          <div className="v num">{score.allDone || rank.projectedTotal == null ? rank.nowTotal : fmt(rank.projectedTotal, 0)}</div>
-          <div className="l">{score.allDone || rank.projectedTotal == null ? "overall points" : `projected overall points · ${rank.nowTotal} now, ${rank.startTotal} before GW${score.gw}`}</div>
-        </div>
-      )}
-    </>
-  );
 }
 
 /** Projected league position, with the move from the live position. */
@@ -230,14 +202,10 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
 
 export default function LivePanel({ teamId }: { teamId: number }) {
   const { raw, score, rank, busy, err, load } = useLiveScore(teamId);
-  // arriving from the Overview's shortcut (/fpl-transfer-planner#live): bring the panel into view once it has loaded
-  useEffect(() => {
-    if (score && window.location.hash === "#live") document.getElementById("live")?.scrollIntoView({ block: "start" });
-  }, [!!score]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!score || !raw) return err ? <div className="panel"><h3 style={{ margin: 0 }}>Live score</h3><p style={{ color: "var(--bad)" }}>{err}</p></div> : null;
+  if (!score || !raw) return err ? <div className="panel"><h3 style={{ margin: 0 }}>Live score</h3><p style={{ color: "var(--bad)" }}>{err}</p></div> : <p className="muted">Loading the live score…</p>;
   return (
-    <div className="panel" id="live">
+    <div className="panel">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
           <h3 style={{ margin: 0 }}>{titleOf(score, raw)}{score.anyLive && <LiveChip />}</h3>
@@ -252,7 +220,7 @@ export default function LivePanel({ teamId }: { teamId: number }) {
       {err && <p style={{ color: "var(--bad)" }}>{err}</p>}
       <Kpis score={score} rank={rank} />
       <div style={{ maxWidth: 560, margin: "10px auto 0" }}>
-        <LivePitch score={score} caption={`GW${score.gw}: ${score.points} pts${score.projected != null && !score.allDone ? ` · heading for about ${fmt(score.projected, 0)}` : ""}`} />
+        <LivePitch score={score} />
       </div>
       <FinalDist score={score} />
       <MiniLeague raw={raw} />

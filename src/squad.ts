@@ -137,3 +137,21 @@ export function rangeVariance(p: Player, from: number, to: number, excluded: Set
     return s + f.pmf.p.reduce((a, q, i) => a + q * (f.pmf!.lo + i - m) ** 2, 0);
   }, 0);
 }
+
+/** Your own XI for a gameweek, given its bench (reserve keeper, then outfield substitutes in order); null if it is not a legal
+ *  line-up of this squad. The captain is the XI's best player. */
+export function lineupWithBench(squad: Player[], gw: number, excluded: Set<string>, benchIds: number[]): GwLineup | null {
+  const bench = benchIds.map((id) => squad.find((p) => p.id === id)).filter((p): p is Player => !!p);
+  if (squad.length !== 15 || new Set(bench).size !== 4 || bench[0].pos !== "GKP") return null;
+  const xi = squad.filter((p) => !bench.includes(p));
+  if (POSITIONS.some((pos) => { const n = xi.filter((p) => p.pos === pos).length; return n < XI_MIN[pos] || n > XI_MAX[pos]; })) return null;
+  const captain = xi.reduce((c, p) => (gwXp(p, gw, excluded) > gwXp(c, gw, excluded) ? p : c));
+  return { gw, xi, bench, captain, points: xi.reduce((s, p) => s + gwXp(p, gw, excluded), 0) + gwXp(captain, gw, excluded) };
+}
+
+/** The bench after two players trade places, or null when FPL's rules do not allow it (or nothing would change). */
+export function swapBench(squad: Player[], bench: number[], a: number, b: number): number[] | null {
+  if (a === b || (!bench.includes(a) && !bench.includes(b))) return null;
+  const next = bench.map((id) => (id === a ? b : id === b ? a : id));
+  return lineupWithBench(squad, 0, new Set(), next) ? next : null;
+}

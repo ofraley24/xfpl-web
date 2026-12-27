@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "optimiser" | "stats" | "compare" | "table" | "paper" | "record" | "blog";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "stats" | "compare" | "table" | "paper" | "record" | "blog";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -46,16 +46,9 @@ export const ROUTE_META: RouteMeta[] = [
   {
     key: "squad", path: "/fpl-transfer-planner",
     title: "FPL transfer planner for your team · Quantitative FPL",
-    description: "Import your FPL team and plan the week: the best transfers over your horizon, whether a hit pays, who to captain and when to play your chips, then follow your live score.",
+    description: "Import your FPL team and plan ahead: the best sequence of transfers over the next gameweeks, whether a hit pays, your best XI each week, when to play your chips and the best Free Hit and Wildcard squads.",
     h1: "FPL transfer planner",
-    summary: "Import your FPL team or build one, then plan the week: the best transfers over your horizon (and whether a hit pays), who to captain, and when to play your chips.",
-  },
-  {
-    key: "optimiser", path: "/fpl-chip-optimiser",
-    title: "FPL Wildcard and Free Hit optimiser · Quantitative FPL",
-    description: "The best FPL Wildcard or Free Hit squad, solved exactly with an integer program over expected points under FPL's rules and your budget.",
-    h1: "FPL chip optimiser",
-    summary: "Free Hit: the best 15 for a single gameweek. Wildcard: a new 15 picked for expected points over the coming gameweeks and compared with your current squad. Solved exactly with an integer program in your browser.",
+    summary: "Import your FPL team or build one, then plan ahead: the best sequence of transfers over the next gameweeks (and whether a hit pays), your best XI each week, when to play your chips, and the best Free Hit or Wildcard squad for your budget. Follow your live score there too.",
   },
   {
     key: "stats", path: "/fpl-player-stats",
@@ -105,7 +98,7 @@ export const BY_KEY = new Map(ROUTE_META.map((r) => [r.key, r]));
 const BY_PATH = new Map(ROUTE_META.map((r) => [r.path, r]));
 
 // Old #/<key> links, including pages that were merged into another.
-const OLD_KEYS: Record<string, RouteKey> = { elite: "squad", risk: "squad", scatter: "stats" };
+const OLD_KEYS: Record<string, RouteKey> = { optimiser: "squad", elite: "squad", risk: "squad", scatter: "stats" };
 
 export function routeFromPath(pathname: string): RouteKey {
   const p = pathname.replace(/\.html$/, "").replace(/\/+$/, "") || "/";
@@ -118,7 +111,7 @@ export function routeFromOldHash(hash: string): { key: RouteKey; sub?: string } 
   const m = /^#\/([^/]*)(?:\/(.+))?$/.exec(hash);
   if (!m) return null;
   const k = OLD_KEYS[m[1]] ?? m[1];
-  return BY_KEY.has(k as RouteKey) ? { key: k as RouteKey, sub: m[2] } : { key: "overview" };
+  return BY_KEY.has(k as RouteKey) ? { key: k as RouteKey, sub: m[1] === "optimiser" ? "chips" : m[2] } : { key: "overview" };
 }
 
 export const pathOf = (key: RouteKey) => BY_KEY.get(key)!.path;

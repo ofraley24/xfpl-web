@@ -1,8 +1,8 @@
-// The pitch view of a gameweek lineup, laid out like FPL's own: shared by My squad (best XI, transfer plans, live score) and the Chip Optimiser.
-import { fmt, useApp } from "./data";
+// The pitch view of a gameweek lineup, laid out like FPL's own: shared by My squad's tabs (best XI, transfer plan, chips, live score).
+import { fmt, SQUAD_SHAPE, useApp } from "./data";
 import type { GwLineup } from "./squad";
 import { fixtureDone, type LivePlayer, type LiveScore } from "./live";
-import type { Player, Team } from "./types";
+import type { Player, Pos, Team } from "./types";
 
 // FPL kit codes by club, for forecasts written before the export carried `code` (26_forecast.py adds it from GW16 on).
 const KIT_CODE: Record<string, number> = {
@@ -16,32 +16,42 @@ export function kitUrl(team: Team | undefined, keeper: boolean): string | null {
   return code ? `https://fantasy.premierleague.com/dist/img/shirts/standard/shirt_${code}${keeper ? "_1" : ""}-110.webp` : null;
 }
 
-export function Pitch({ lineup, fresh, caption }: { lineup: GwLineup; fresh?: Set<number>; caption?: string }) {
+/** Moving players about: `sel` is the chosen player, `targets` the ones he can trade places with. */
+export interface PitchEdit { sel: number | null; targets: Set<number>; onPick: (p: Player) => void; onDrop: (a: number, b: number) => void; onDrag: (id: number | null) => void }
+
+/** `build`: an unfinished squad, shown whole by position with a slot for each player still to pick. */
+export function Pitch({ lineup, fresh, caption, edit, build }: { lineup: GwLineup; fresh?: Set<number>; caption?: string; edit?: PitchEdit;
+  build?: { squad: Player[]; onAdd: (pos: Pos) => void } }) {
   const { d, excluded } = useApp();
   const card = (p: Player, bench?: string) => {
     const fx = p.fixtures.filter((f) => f.gw === lineup.gw);
     const xp = fx.filter((f) => !excluded.has(`${p.id}:${f.fixture}`)).reduce((s, f) => s + f.xp, 0);
     const opp = fx.map((f) => `${d.teams.get(f.opp)?.short ?? "?"} (${f.home ? "H" : "A"})`).join(", ") || "blank";
-    return <Shirt key={p.id} p={p} xp={xp} opp={opp} cap={lineup.captain?.id === p.id} fresh={fresh?.has(p.id) ?? false} bench={bench} />;
+    return <Shirt key={p.id} p={p} xp={xp} opp={opp} cap={lineup.captain?.id === p.id} fresh={fresh?.has(p.id) ?? false} bench={bench} edit={edit} />;
   };
   return (
     <div className="pitchwrap">
       <div className="pitch">
         {(["GKP", "DEF", "MID", "FWD"] as const).map((pos) => (
-          <div key={pos} className="line">{lineup.xi.filter((p) => p.pos === pos).map((p) => card(p))}</div>
+          <div key={pos} className="line">
+            {(build?.squad ?? lineup.xi).filter((p) => p.pos === pos).map((p) => card(p))}
+            {build && Array.from({ length: SQUAD_SHAPE[pos] - build.squad.filter((p) => p.pos === pos).length }, (_, i) => (
+              <button key={i} type="button" className="kit empty" onClick={() => build.onAdd(pos)}><span>+</span>{pos}</button>
+            ))}
+          </div>
         ))}
       </div>
-      <div className="bench">
+      {!build && <div className="bench">
         <div className="benchgk">{lineup.bench.filter((p) => p.pos === "GKP").map((p) => card(p, "GKP"))}</div>
         {lineup.bench.filter((p) => p.pos !== "GKP").map((p, i) => card(p, String(i + 1)))}
-      </div>
+      </div>}
       <div className="pitchcap">{caption ?? `GW${lineup.gw} expected: ${fmt(lineup.points)} pts`}</div>
     </div>
   );
 }
 
 /** The pitch during a gameweek: who counts now (automatic substitutions applied), live points and match state. */
-export function LivePitch({ score, caption }: { score: LiveScore; caption: string }) {
+export function LivePitch({ score, caption }: { score: LiveScore; caption?: string }) {
   const onPitch = score.players.filter((p) => p.subIn || (p.slot <= 11 && !p.subOut));
   const bench = score.players.filter((p) => !onPitch.includes(p));
   const outfield = bench.filter((p) => p.pos !== "GKP");
@@ -56,7 +66,7 @@ export function LivePitch({ score, caption }: { score: LiveScore; caption: strin
         <div className="benchgk">{bench.filter((p) => p.pos === "GKP").map((p) => <LiveShirt key={p.id} p={p} bench="GKP" />)}</div>
         {outfield.map((p, i) => <LiveShirt key={p.id} p={p} bench={String(i + 1)} />)}
       </div>
-      <div className="pitchcap">{caption}</div>
+      {caption && <div className="pitchcap">{caption}</div>}
     </div>
   );
 }
@@ -108,16 +118,25 @@ function LiveShirt({ p, bench }: { p: LivePlayer; bench?: string }) {
   );
 }
 
-function Shirt({ p, xp, opp, cap, fresh, bench }: { p: Player; xp: number; opp: string; cap: boolean; fresh: boolean; bench?: string }) {
+function Shirt({ p, xp, opp, cap, fresh, bench, edit }: { p: Player; xp: number; opp: string; cap: boolean; fresh: boolean; bench?: string; edit?: PitchEdit }) {
   const { d, openPlayer } = useApp();
   const team = d.teams.get(p.team);
   const src = kitUrl(team, p.pos === "GKP");
   const flag = p.status === "a" ? null : p.status === "d" ? "doubt" : "out";
+  const state = !edit || edit.sel === null ? "" : edit.sel === p.id ? "sel" : edit.targets.has(p.id) ? "target" : "dim";
   return (
-    <div className={`kit ${fresh ? "fresh" : ""}`} onClick={() => openPlayer(p.id)} title={p.news || p.full_name}>
+    <div className={`kit ${fresh ? "fresh" : ""} ${state}`} onClick={() => (edit ? edit.onPick(p) : openPlayer(p.id))} title={p.news || p.full_name}
+      {...(edit && {
+        role: "button", tabIndex: 0, "aria-pressed": edit.sel === p.id, draggable: true,
+        onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); edit.onPick(p); } },
+        onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData("text/plain", String(p.id)); e.dataTransfer.effectAllowed = "move"; edit.onDrag(p.id); },
+        onDragOver: (e: React.DragEvent) => { if (edit.targets.has(p.id)) e.preventDefault(); },
+        onDrop: (e: React.DragEvent) => { e.preventDefault(); if (edit.sel !== null) edit.onDrop(edit.sel, p.id); },
+        onDragEnd: () => edit.onDrag(null),
+      })}>
       {bench && <div className="benchlbl">{bench}</div>}
       <div className="img">
-        {src ? <img src={src} alt={team?.short ?? ""} loading="lazy" /> : <div className="noimg">{team?.short}</div>}
+        {src ? <img src={src} alt={team?.short ?? ""} loading="lazy" draggable={false} /> : <div className="noimg">{team?.short}</div>}
         {cap && <span className="badge cap">C</span>}
         {flag && <span className={`badge flag ${flag}`} title={p.news}>!</span>}
         {fresh && <span className="badge in">IN</span>}

@@ -9,7 +9,6 @@ import Planner from "./views/Planner";
 import Events from "./views/Events";
 import Fixtures from "./views/Fixtures";
 import Squad from "./views/Squad";
-import Optimiser from "./views/Optimiser";
 import Compare from "./views/Compare";
 import Stats from "./views/Stats";
 import Paper from "./views/Paper";
@@ -23,14 +22,14 @@ import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "
 const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
   { group: null, items: [["overview", "Overview"]] },
   { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
-  { group: "My team", items: [["squad", "My squad"], ["optimiser", "Chip Optimiser"]] },
+  { group: "My team", items: [["squad", "My squad"]] },
   { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"], ["table", "Predicted table"]] },
   { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
   { group: "Read", items: [["blog", "Deep dives"]] },
 ];
 export type Route = RouteKey;
 // the pages the early forecast can be switched on for; every other page always shows the published one
-const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "optimiser", "compare"]);
+const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "compare"]);
 
 const NAV_EVENT = "xfpl:navigate";
 
@@ -240,7 +239,6 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           {route === "events" && <Events />}
           {route === "fixtures" && <Fixtures />}
           {route === "squad" && <Squad />}
-          {route === "optimiser" && <Optimiser />}
           {route === "stats" && <Stats />}
           {route === "compare" && <Compare />}
           {route === "table" && <Table />}

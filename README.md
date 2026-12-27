@@ -43,8 +43,7 @@ starts**; it is labelled quietly in the metric names and explained in the paper.
 | Player Props | chance of each scoring event per player and fixture, each from its own component model: goal, 2+ goals, assist, clean sheet, defensive contribution, any bonus, 3 bonus, save points, yellow card; leaders per event; double gameweeks as 'at least once'. Follows the xP toggle (full model mixes start / substitute / no appearance) |
 | Transfer Strategies | every pick scored against a field (top 10k / top 100k elite EO, or all managers' ownership): expected gain on the field xP × (1 − EO), volatility relative to the typical for the player's position and xP (leave-one-out local regression), classes Template (50%+ EO) / Steady differential / Punt, rank swing abs(1 − EO) × SD; differential map; strategy views (best gain / protect a lead / steady differentials / chase upside); upside swaps; captains with gain on the field xP × (2 − EO); the full elite ownership table (top-10k census, top-100k sample, 95% margins). Multi-gameweek totals assume independent fixtures and hold EO fixed |
 | Fixtures | fixture ticker: expected goals for, clean-sheet chance or expected goal difference |
-| My squad | best XI and captain each gameweek, chip planner, the team's points distribution for the gameweek (best XI + captain; team-mates treated as independent), transfer finder by squad effect over a chosen window (next GW / 3 / 5 / 8 GWs) |
-| Squad Optimiser | the optimal 15 under FPL's rules, solved as an integer program in the browser; variance setting (Low / Neutral / High) adds λ × each player's variance above the typical for his position and xP |
+| My squad | four tabs. Squad & best XI: the pitch, players moved by drag or tap (`SquadPitch.tsx`). Transfers: the best sequence of transfers over the next gameweeks (`sequence.ts`, run in a worker; checked against an exact integer program by `scripts/check-sequence.mjs` and `.py`). Chips: what each chip adds per gameweek, and the best Free Hit or Wildcard squad (`squad.ts`, integer program in a worker). Live: the gameweek score and mini-league |
 | Stats | season / last-4 player and team stats, explorer, shot maps and percentiles |
 | Haul map, Compare | price vs xP scatter (position by shape and colour); side-by-side players |
 | The paper | condensed version of the Results Report: method, testing, results with live figures (`evidence.json`), horizon backtest, benchmark caveat, limitations; coefficients and hyperparameters withheld |
@@ -65,5 +64,5 @@ appearance (`probs_sub`). Types: `src/types.ts`.
 
 - Sums over gameweeks have no intervals: the backtest showed normal-approximation intervals for short ranges are not
   calibrated (`xFPL/docs/HORIZON_RESULTS.md`). The squad's team-total distribution treats team-mates as independent and is not backtested.
-- The Squad Optimiser keeps one XI for the whole range (no weekly re-picks, no captain) — the squad tab re-picks weekly.
+- The Wildcard optimiser picks for one XI and captain over the whole range; the page then re-picks weekly.
 - Probable XI is a heuristic used for bonus competition in the simulation, not a starting probability.
