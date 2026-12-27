@@ -11,21 +11,24 @@ import Fixtures from "./views/Fixtures";
 import Squad from "./views/Squad";
 import Compare from "./views/Compare";
 import Stats from "./views/Stats";
-import Paper from "./views/Paper";
+import HowItWorks from "./views/HowItWorks";
+import Testing from "./views/Testing";
 import TrackRecord from "./views/TrackRecord";
 import Table from "./views/Table";
 import Blog from "./views/Blog";
 import PlayerDrawer from "./views/PlayerDrawer";
 
-import { BY_KEY, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
+import { BY_KEY, movedTo, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
 
-const NAV: { group: string | null; items: [RouteKey, string][] }[] = [
-  { group: null, items: [["overview", "Overview"]] },
-  { group: "Plan", items: [["planner", "Projections"], ["events", "Player Props"], ["fixtures", "Fixtures"]] },
-  { group: "My team", items: [["squad", "My squad"]] },
-  { group: "Explore", items: [["stats", "Stats"], ["compare", "Compare"], ["table", "Predicted table"]] },
-  { group: "Method", items: [["paper", "The paper"], ["record", "Track record"]] },
-  { group: "Read", items: [["blog", "Deep dives"]] },
+// The menu. An entry with several pages shows them as tabs; each keeps its own URL.
+const NAV: { label: string; pages: [RouteKey, string][] }[] = [
+  { label: "Overview", pages: [["overview", ""]] },
+  { label: "My squad", pages: [["squad", ""]] },
+  { label: "Projections", pages: [["planner", "Points"], ["events", "Props"], ["compare", "Compare"]] },
+  { label: "Fixtures", pages: [["fixtures", "Difficulty"], ["table", "Predicted table"]] },
+  { label: "Stats", pages: [["stats", ""]] },
+  { label: "The model", pages: [["paper", "How it works"], ["testing", "Testing"], ["record", "Track record"]] },
+  { label: "Deep dives", pages: [["blog", ""]] },
 ];
 export type Route = RouteKey;
 // the pages the early forecast can be switched on for; every other page always shows the published one
@@ -68,7 +71,9 @@ function useRoute(): Route {
   const fromOldHash = () => {
     const old = routeFromOldHash(window.location.hash);
     if (old) window.history.replaceState(null, "", pathOf(old.key) + (old.sub ? `#${old.sub}` : ""));
-    return !!old;
+    const now = movedTo(routeFromPath(window.location.pathname), window.location.hash.slice(1));
+    if (now) window.history.replaceState(null, "", pathOf(now) + window.location.hash);
+    return !!old || !!now;
   };
   const [r, setR] = useState<Route>(() => { fromOldHash(); return routeFromPath(window.location.pathname); });
   useEffect(() => {
@@ -158,6 +163,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
   const state: AppState = {
     d,
     official,
+    published: o0,
     early,
     from: Math.max(first, rng[0]),
     to: Math.min(last, rng[1]),
@@ -179,7 +185,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
     fullAvailable,
   };
   const deadline = new Date(d.fc.deadline_utc);
-  const narrow = route === "paper" || route === "blog";
+  const section = NAV.find((s) => s.pages.length > 1 && s.pages.some(([k]) => k === route));
   return (
     <AppCtx.Provider value={state}>
       <div className="mobile-bar">
@@ -197,17 +203,11 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
             <div className="tagline">Forecasting points distributions to personalise your strategy.</div>
           </div>
           <FollowSide />
-          <nav className="grid" style={{ gap: 14 }} aria-label="Sections">
-            {NAV.map((g) => (
-              <div key={g.group ?? "home"} className="nav-group">
-                {g.group && <div className="nav-label">{g.group}</div>}
-                {g.items.map(([k, label]) => (
-                  <a key={k} className={`nav-item ${route === k ? "on" : ""}`} aria-current={route === k ? "page" : undefined} {...linkTo(k)}>
-                    <span>{label}</span>{k === "compare" && compare.length ? <span className="faint">{compare.length}</span> : null}
-                  </a>
-                ))}
-              </div>
-            ))}
+          <nav className="nav-group" aria-label="Sections">
+            {NAV.map((s) => {
+              const on = s.pages.some(([k]) => k === route);
+              return <a key={s.label} className={`nav-item ${on ? "on" : ""}`} aria-current={on ? "page" : undefined} {...linkTo(s.pages[0][0])}>{s.label}</a>;
+            })}
           </nav>
           <div className="side-foot">
             <div>
@@ -224,7 +224,6 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
                 </div>
               </div>
             )}
-            <a className="side-link" {...linkTo("paper")}>How it's built →</a>
             <div className="seg" title="Theme">
               {(["auto", "light", "dark"] as const).map((t) => (
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>
@@ -232,8 +231,17 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
             </div>
           </div>
         </aside>
-        <main className={narrow ? "narrow" : ""}>
+        <main className={route === "blog" ? "narrow" : ""}>
           {early && (route === "overview" || PLANNING.has(route)) && <EarlyBar planning={route !== "overview"} />}
+          {section && <>
+            <h2 className="section-title">{section.label}</h2>
+            <nav className="tabs section-tabs" aria-label={section.label}>
+              {section.pages.map(([k, label]) => (
+                <a key={k} className={route === k ? "on" : ""} aria-current={route === k ? "page" : undefined} {...linkTo(k)}>
+                  {label}{k === "compare" && compare.length ? <span className="faint"> {compare.length}</span> : null}</a>
+              ))}
+            </nav>
+          </>}
           {route === "overview" && <Overview />}
           {route === "planner" && <Planner />}
           {route === "events" && <Events />}
@@ -242,7 +250,8 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           {route === "stats" && <Stats />}
           {route === "compare" && <Compare />}
           {route === "table" && <Table />}
-          {route === "paper" && <Paper />}
+          {route === "paper" && <HowItWorks />}
+          {route === "testing" && <Testing />}
           {route === "record" && <TrackRecord />}
           {route === "blog" && <Blog />}
           <FollowCard />

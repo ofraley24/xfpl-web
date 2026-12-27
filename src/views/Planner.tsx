@@ -55,10 +55,7 @@ export default function Planner() {
     <div className="grid">
       <div className="panel">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h2>Projections</h2>
-            <p className="sub">Expected points ({mode === "start" ? "given a start" : "full model: weighted by the chance he starts or comes on"}) summed over the gameweeks you pick. Click a fixture to switch it off.</p>
-          </div>
+          <p className="sub">Expected points over the gameweeks you pick{mode === "start" ? ", if the player starts" : ""}. Click a fixture to switch it off.</p>
           <RangePicker />
         </div>
         <div className="row">

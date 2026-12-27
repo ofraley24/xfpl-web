@@ -33,7 +33,7 @@ are data, not code: `public/data/*.json` is gitignored.
 ## What's in it
 
 Single-hue green table shading, no club colours. Editorial design (serif display, paper-and-ink palette with light and dark modes, validated chart colours), a sidebar
-grouped by task, bookmarkable pages (`#/planner`, `#/paper`, ...). xP everywhere means expected points **if the player
+of seven entries (`NAV` in `App.tsx`); an entry with several pages shows them as tabs, each with its own URL. xP everywhere means expected points **if the player
 starts**; it is labelled quietly in the metric names and explained in the paper.
 
 | page | what it does |
@@ -46,8 +46,9 @@ starts**; it is labelled quietly in the metric names and explained in the paper.
 | My squad | four tabs. Squad & best XI: the pitch, players moved by drag or tap (`SquadPitch.tsx`). Transfers: the best sequence of transfers over the next gameweeks (`sequence.ts`, run in a worker; checked against an exact integer program by `scripts/check-sequence.mjs` and `.py`). Chips: what each chip adds per gameweek, and the best Free Hit or Wildcard squad (`squad.ts`, integer program in a worker). Live: the gameweek score and mini-league |
 | Stats | the season in charts, four tabs: team strengths and goals against xG, shooting, creating, defending and keepers (`Stats.tsx`, `StatsCharts.tsx`); a player's percentiles and shot map on click (`StatsCard.tsx`). No FPL points or prices |
 | Haul map, Compare | price vs xP scatter (position by shape and colour); side-by-side players |
-| The paper | condensed version of the Results Report: method, testing, results with live figures (`evidence.json`), horizon backtest, benchmark caveat, limitations; coefficients and hyperparameters withheld |
-| Track record | each locked pre-deadline forecast scored after its gameweek against FPL's own projection (`track_record.json`); this week's provenance and quality gates |
+| The model: How it works | five short sections (`HowItWorks.tsx`), interactive for team strength (`src/strengths.ts`, checked by `scripts/check-strengths.mjs`), talent and playing time; maths folded away; versions by gameweek (`src/versions.ts`) |
+| The model: Testing | accuracy, calibration, horizon, playing time, versions and leakage; one switch for the test set (`Testing.tsx`, `evidence.json`); old `#results`-style links to the paper land here |
+| The model: Track record | one chart and one table: every player, our last forecast against FPL's last projection before the deadline (`track_record.json`) |
 
 ## Data contract (`forecast.json`, schema 4)
 

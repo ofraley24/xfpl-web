@@ -15,13 +15,9 @@ export default function Compare() {
     <div className="grid">
       <div className="panel">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h2>Compare</h2>
-            <p className="sub">Up to four players. Tick ⚖︎ in the Planner or search here.</p>
-          </div>
+          <PlayerSearch onPick={(p) => !compare.includes(p.id) && toggleCompare(p.id)} placeholder="Add up to four players…" />
           <RangePicker />
         </div>
-        <PlayerSearch onPick={(p) => !compare.includes(p.id) && toggleCompare(p.id)} placeholder="Add a player…" />
       </div>
       {ps.length > 0 && (
         <>

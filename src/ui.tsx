@@ -109,7 +109,7 @@ export function PlayerSearch({ onPick, filter, placeholder = "Search player…" 
     <div style={{ position: "relative" }}>
       <input type="text" value={q} placeholder={placeholder} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} />
       {hits.length > 0 && (
-        <div className="panel" style={{ position: "absolute", zIndex: 30, top: 36, left: 0, width: 300, padding: 4, boxShadow: "var(--shadow)" }}>
+        <div className="panel" style={{ background: "var(--bg)", position: "absolute", zIndex: 30, top: 36, left: 0, width: 230, boxSizing: "border-box", padding: 4, boxShadow: "var(--shadow)" }}>
           {hits.map((p) => (
             <div key={p.id} className="row" style={{ padding: "4px 6px", cursor: "pointer", gap: 6 }}
               onClick={() => { onPick(p); setQ(""); }}>

@@ -58,8 +58,6 @@ export default function Events() {
   return (
     <div className="grid">
       <div className="panel">
-        <h2>Player Props</h2>
-        <p className="sub">The chance of each scoring event, player by player and fixture by fixture.</p>
         <div className="row">
           <div className="seg">{d.gws.map((g) => <button key={g} className={gw === g ? "on" : ""} onClick={() => setGw(g)}>GW{g}</button>)}</div>
           <div className="seg">{(["ALL", ...POSITIONS] as const).map((x) => <button key={x} className={pos === x ? "on" : ""} onClick={() => setPos(x)}>{x}</button>)}</div>

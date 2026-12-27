@@ -37,14 +37,7 @@ export default function Fixtures() {
     <div className="grid">
       <div className="panel">
         <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h2>Fixture ticker</h2>
-            <p className="sub">
-              Team strength from the model's ratings, frozen at the deadline. {mode === "attack" && "Expected goals scored."}
-              {mode === "defence" && "Chance of conceding nothing in the full match, from the same model as the players' clean sheets."}
-              {mode === "overall" && "Expected goal difference."} Teams sorted by the range total.
-            </p>
-          </div>
+          <p className="sub">{mode === "attack" ? "Expected goals scored." : mode === "defence" ? "Chance of a clean sheet." : "Expected goal difference."}</p>
           <RangePicker />
         </div>
         <div className="seg">

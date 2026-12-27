@@ -152,6 +152,7 @@ export interface AppState {
   d: Derived;
   /** The published forecast, also while the early one is shown: live scores are always measured against it. */
   official: Derived;
+  published: Derived;   // the published forecast exactly as exported: given a start, whatever xP the site shows
   early: EarlyOffer | null;
   from: number;
   to: number;

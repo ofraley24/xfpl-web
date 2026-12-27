@@ -1,7 +1,6 @@
 // Two probable starters with almost the same xP but very different distributions: why the full distribution matters.
 // Moved from the Overview to the paper (2026-12-19) to keep the Overview short.
 import { useMemo } from "react";
-import { go } from "../App";
 import { fmt, useApp } from "../data";
 import { atLeast } from "../prob";
 import type { Pmf } from "../types";
@@ -41,10 +40,7 @@ export default function SameXp() {
   return (
     <figure style={{ margin: "18px 0" }}>
       <div className="row" style={{ alignItems: "stretch", gap: 16 }}>{card(hi, "more upside")}{card(lo, "steadier")}</div>
-      <figcaption><b>Same xP, different stories.</b> Two {({ GKP: "goalkeepers", DEF: "defenders", MID: "midfielders", FWD: "forwards" } as const)[hi.p.pos]} with
-        the same expected points in gameweek {gw} but very different distributions: one a boom-or-bust bet, the other a steady
-        earner. Expected points are only the average; which one suits you depends on your rank.{" "}
-        <a href="#" onClick={(e) => { e.preventDefault(); go("squad"); }}>Plan your team in My squad →</a></figcaption>
+      <figcaption>Two {({ GKP: "goalkeepers", DEF: "defenders", MID: "midfielders", FWD: "forwards" } as const)[hi.p.pos]}, gameweek {gw}. Bars show the chance of each score.</figcaption>
     </figure>
   );
 }

@@ -184,8 +184,6 @@ export default function Table() {
   return (
     <div className="grid" style={{ gap: 26 }}>
       <header>
-        <div className="kicker">Explore · Premier League</div>
-        <h1>Predicted Premier League table</h1>
         <p className="lede">The rest of the season played out {lt.meta.n_sims.toLocaleString("en-GB")} times from the same team ratings
           behind the fixture ticker and every player's expected points.</p>
         <div className="byline">{lt.season} · after {lt.meta.matches_played} of 380 matches · updated {day(lt.meta.as_of)}
@@ -246,7 +244,7 @@ export default function Table() {
           before August 2019; two drift rates (league scoring level, home advantage) are re-chosen before each season using only
           the two seasons before it. The same
           ratings are frozen at each FPL deadline to drive the player model; see <a href="/fpl-expected-points-model#team-strength">team
-          strength</a> in the method paper. The simulation uses the ratings after the most recent match with xG data
+          strength</a> on the model page. The simulation uses the ratings after the most recent match with xG data
           {lt.meta.as_of_ratings ? ` (${day(lt.meta.as_of_ratings)})` : ""}.</p>
 
         <h3 id="a-match">{H("a-match")}From ratings to scorelines</h3>

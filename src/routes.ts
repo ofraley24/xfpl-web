@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "Quantitative FPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "stats" | "compare" | "table" | "paper" | "record" | "blog";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "stats" | "compare" | "table" | "paper" | "testing" | "record" | "blog";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -74,9 +74,16 @@ export const ROUTE_META: RouteMeta[] = [
   {
     key: "paper", path: "/fpl-expected-points-model",
     title: "How the FPL expected points model works · Quantitative FPL",
-    description: "The FPL expected points algorithm explained: team strength, player talent, minutes and every scoring event, simulated into full points distributions and tested walk-forward.",
+    description: "The FPL expected points algorithm explained, with interactive examples: team strength, player talent, playing time and every scoring event, simulated into full points distributions.",
     h1: "How the FPL expected points model works",
-    summary: "A condensed paper on the model: dynamic team-strength ratings, player talent separated from team quality, every goal, assist, clean sheet and bonus point simulated a thousand times per fixture, tested walk-forward over six seasons with a leakage audit.",
+    summary: "How the forecast is built: dynamic team-strength ratings, player talent separated from luck, a model for who plays and one for every way of scoring, simulated into the chance of every points total.",
+  },
+  {
+    key: "testing", path: "/fpl-model-testing",
+    title: "How accurate is the FPL model? Backtests and calibration · Quantitative FPL",
+    description: "How the FPL points model was tested: walk-forward backtests on six seasons and a held-out one, calibration, forecasts up to eight gameweeks ahead, and a leakage audit.",
+    h1: "How the FPL model was tested",
+    summary: "Every forecast is tested on seasons the model had not seen: accuracy against simple baselines, calibration, prediction ranges, forecasts up to eight gameweeks ahead and a data-leakage audit.",
   },
   {
     key: "record", path: "/fpl-model-track-record",
@@ -113,5 +120,9 @@ export function routeFromOldHash(hash: string): { key: RouteKey; sub?: string } 
   const k = OLD_KEYS[m[1]] ?? m[1];
   return BY_KEY.has(k as RouteKey) ? { key: k as RouteKey, sub: m[1] === "optimiser" ? "chips" : m[2] } : { key: "overview" };
 }
+
+// Sections of the old single-page paper that are now on the testing page.
+const TESTING = new Set(["testing", "results", "ahead", "plays", "benchmark", "limits"]);
+export const movedTo = (key: RouteKey, sub: string): RouteKey | null => (key === "paper" && TESTING.has(sub) ? "testing" : null);
 
 export const pathOf = (key: RouteKey) => BY_KEY.get(key)!.path;
