@@ -284,16 +284,18 @@ export default function Table() {
         </ul>
 
         <h3 id="a-results">{H("a-results")}Backtest results</h3>
-        <table className="plain">
-          <thead><tr><th>Rounds played</th><th className="r">Points error: model</th><th className="r">points per game</th><th className="r">closing odds</th>
-            <th className="r">80% range coverage</th><th className="r">RPS: model</th><th className="r">odds</th><th className="r">Bottom-3 Brier: model</th><th className="r">odds</th></tr></thead>
-          <tbody>{bt.checkpoints.map((c) => (
-            <tr key={c.k}><td>{c.k}</td><td className="r num"><b>{c.model.mae.toFixed(2)}</b></td><td className="r num">{c.ppg.mae.toFixed(2)}</td>
-              <td className="r num">{c.odds.mae.toFixed(2)}</td><td className="r num">{P(c.model.cov80 ?? 0)}</td>
-              <td className="r num">{c.model.rps?.toFixed(3)}</td><td className="r num">{c.odds.rps?.toFixed(3)}</td>
-              <td className="r num">{c.model.brier_bottom3?.toFixed(3)}</td><td className="r num">{c.odds.brier_bottom3?.toFixed(3)}</td></tr>
-          ))}</tbody>
-        </table>
+        <div style={{ overflowX: "auto" }}>
+          <table className="plain">
+            <thead><tr><th>Rounds played</th><th className="r">Points error: model</th><th className="r">points per game</th><th className="r">closing odds</th>
+              <th className="r">80% range coverage</th><th className="r">RPS: model</th><th className="r">odds</th><th className="r">Bottom-3 Brier: model</th><th className="r">odds</th></tr></thead>
+            <tbody>{bt.checkpoints.map((c) => (
+              <tr key={c.k}><td>{c.k}</td><td className="r num"><b>{c.model.mae.toFixed(2)}</b></td><td className="r num">{c.ppg.mae.toFixed(2)}</td>
+                <td className="r num">{c.odds.mae.toFixed(2)}</td><td className="r num">{P(c.model.cov80 ?? 0)}</td>
+                <td className="r num">{c.model.rps?.toFixed(3)}</td><td className="r num">{c.odds.rps?.toFixed(3)}</td>
+                <td className="r num">{c.model.brier_bottom3?.toFixed(3)}</td><td className="r num">{c.odds.brier_bottom3?.toFixed(3)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
         <figure className="fig">
           <ReliabilityChart axis={{ x: "predicted probability (mean of bin)", y: "share that happened", unit: "teams", digits: 2, lo: 0, hi: 1, pad: 0.05, square: true }}
             sets={[
