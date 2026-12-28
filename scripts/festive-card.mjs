@@ -146,7 +146,7 @@ const parts = {
   "-diffs": { h1: `Gameweeks ${GWS[0]}–${GWS[2]}: differentials`, body: `<table>${head("Player")}${diffs.map((r, i) => row(r, i, true)).join("")}</table>` },
 };
 const page = ({ h1, sub, body }) => `<!doctype html><html lang="en"><head><meta charset="UTF-8" />${STYLE}</head><body>
-<div class="mast"><div class="word">Quantitative <i>FPL</i></div><div class="tag">Forecasting points distributions to personalise your strategy</div></div>
+<div class="mast"><div class="word">Quant<i>FPL</i></div><div class="tag">Forecasting points distributions to personalise your strategy</div></div>
 <div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div>
 <h1>${h1}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}
 ${body}

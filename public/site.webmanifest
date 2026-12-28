@@ -1,6 +1,6 @@
 {
-  "name": "Quantitative FPL",
-  "short_name": "Quant FPL",
+  "name": "QuantFPL",
+  "short_name": "QuantFPL",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f0e6",

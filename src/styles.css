@@ -1,4 +1,4 @@
-/* Quantitative FPL — print edition. Newsprint and ink, one vermilion accent, a serif masthead and headlines,
+/* QuantFPL — print edition. Newsprint and ink, one vermilion accent, a serif masthead and headlines,
    a newspaper sans (Franklin) for tables and figures, rules instead of boxes. */
 @import "@fontsource-variable/libre-franklin";
 @import "@fontsource-variable/newsreader";
@@ -78,7 +78,6 @@ a { color: var(--accent); text-underline-offset: 2px; }
   display: flex; flex-direction: column; gap: 18px; background: var(--bg); }
 .wordmark { font-family: var(--display); font-size: 29px; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
 .wordmark i { font-style: italic; color: var(--accent); font-weight: 750; }
-.side .wordmark i { display: block; }
 .tagline { color: var(--muted); font-size: 12.5px; margin-top: 8px; line-height: 1.4; }
 .nav-group { display: grid; gap: 1px; }
 .nav-label { font-size: 12px; color: var(--faint); font-weight: 600; margin: 0 0 4px 10px; }
@@ -351,20 +350,8 @@ table.plain th { text-transform: uppercase; letter-spacing: .07em; font-size: 10
 
 /* ---- track record: form guide (football-style W/D/L tiles) and small-multiple dot charts */
 
-/* follow prompts (follow.tsx) */
-.follow-side { display: grid; gap: 6px; }
-.follow-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; padding: 8px 12px; font-size: 13.5px; }
-.follow-sub { font-size: 12px; color: var(--muted); line-height: 1.35; }
-.follow-sub a { color: inherit; }
-.follow-icon { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; white-space: nowrap; flex-shrink: 0; }
-.follow-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
-  margin: 36px 0 8px; padding: 16px 18px; border: 1px solid var(--line-strong); border-left: 3px solid var(--accent); background: var(--panel); }
-.follow-title { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
-.follow-card .muted { font-size: 13px; }
-.follow-actions { display: flex; align-items: center; gap: 8px; }
-.follow-actions .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-.follow-x { background: none; border: 0; color: var(--faint); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px 0 6px; }
-.follow-x:hover { color: var(--text); }
+/* X and Bluesky icons at the foot of the sidebar (follow.tsx) */
+.social { display: flex; gap: 14px; } .social a { color: var(--faint); padding: 4px 0; } .social a:hover { color: var(--text); }
 
 /* predicted table: dividers under 4th and 17th */
 .t tr.cut td { border-bottom: 1.5px dashed var(--faint); }
@@ -490,3 +477,22 @@ table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
   .pmore { padding-left: 30px; } .seg.events { gap: 0 16px; } .seg.events button { font-size: 14px; }
 }
 .record.odds td:nth-child(n), .record.odds thead tr:last-child th:nth-child(n) { padding-left: 10px; } .record.odds td:first-child, .record.odds thead tr:last-child th:first-child { padding-left: 0; }
+/* ---- Overview */
+.overview h1 { margin: 0; } .overview .when { color: var(--muted); font-size: 15px; margin: 6px 0 22px; }
+.overview section { margin-bottom: 40px; } .overview section h2 { margin: 0 0 8px; } .overview .cap { margin: 14px 0 6px; font-size: 13px; }
+.yours { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); font-size: 16px; }
+.yours b + span { font-size: 13px !important; }
+.more { display: inline-block; margin-top: 12px; font-size: 14px; }
+.mday { color: var(--faint); font-size: 13px; margin: 16px 0 2px; }
+.match { display: grid; grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.match .mid { text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; } .match .mid b { color: var(--text); font-size: 16px; } .match .mid small { display: block; color: var(--accent); }
+.mside { display: grid; grid-template-columns: 128px 28px minmax(0, 1fr); gap: 10px; align-items: center; } .mside.away { grid-template-columns: minmax(0, 1fr) 28px 128px; }
+.mside b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mside .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; } .mside .short { display: none; }
+.mside.away b { order: 3; text-align: right; } .mside.away .n { order: 2; text-align: left; } .mside.away .mtrack { order: 1; }
+.mtrack { position: relative; display: flex; height: 14px; justify-content: flex-end; } .mside.away .mtrack { justify-content: flex-start; }
+.mtrack i { display: block; background: var(--series-1); border-radius: 2px 0 0 2px; } .mside.away .mtrack i { border-radius: 0 2px 2px 0; }
+.mtrack em { position: absolute; top: -3px; bottom: -3px; width: 3px; margin: 0 -1.5px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--bg); }
+@media (max-width: 700px) {
+  .match { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); } .mside { grid-template-columns: 36px 24px minmax(0, 1fr); gap: 6px; } .mside.away { grid-template-columns: minmax(0, 1fr) 24px 36px; }
+  .mside .long { display: none; } .mside .short { display: inline; } .mside b { font-size: 13px; }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FollowCard, FollowIcon, FollowSide } from "./follow";
+import { Social } from "./follow";
 import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type AppState, type Derived, type EarlyOffer } from "./data";
 import type { XpMode } from "./types";
 import type { EarlyNote, Forecast } from "./types";
@@ -190,19 +190,17 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
     <AppCtx.Provider value={state}>
       <div className="mobile-bar">
         <button className="btn small" onClick={() => setMenu(true)} aria-label="Open menu">☰</button>
-        <span className="wordmark">Quantitative <i>FPL</i></span>
+        <span className="wordmark">Quant<i>FPL</i></span>
         <span className="spacer" />
-        <FollowIcon />
         <span className="muted" style={{ fontSize: 12 }}>GW{d.fc.deadline_gw} · <Countdown iso={d.fc.deadline_utc} /></span>
       </div>
       {menu && <div className="drawer-bg" onClick={() => setMenu(false)} />}
       <div className="shell">
         <aside className={`side ${menu ? "open" : ""}`}>
           <div>
-            <div className="wordmark">Quantitative <i>FPL</i></div>
+            <div className="wordmark">Quant<i>FPL</i></div>
             <div className="tagline">Forecasting points distributions to personalise your strategy.</div>
           </div>
-          <FollowSide />
           <nav className="nav-group" aria-label="Sections">
             {NAV.map((s) => {
               const on = s.pages.some(([k]) => k === route);
@@ -213,7 +211,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
             <div>
               <div className="nav-label" style={{ margin: "0 0 2px" }}>Gameweek {d.fc.deadline_gw} deadline</div>
               <div>{deadline.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</div>
-              <div>in <Countdown iso={d.fc.deadline_utc} /></div>
+              <div>{deadline.getTime() > Date.now() && "in "}<Countdown iso={d.fc.deadline_utc} /></div>
             </div>
             {fullAvailable && (
               <div>
@@ -229,6 +227,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
                 <button key={t} className={theme === t ? "on" : ""} onClick={() => setTheme(t)}>{t}</button>
               ))}
             </div>
+            <Social />
           </div>
         </aside>
         <main className={route === "blog" ? "narrow" : ""}>
@@ -254,7 +253,6 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           {route === "testing" && <Testing />}
           {route === "record" && <TrackRecord />}
           {route === "blog" && <Blog />}
-          <FollowCard />
         </main>
       </div>
       {open !== null && d.byId.has(open) && <PlayerDrawer id={open} onClose={() => setOpen(null)} />}

@@ -50,7 +50,7 @@ function AgainstFpl() {
       <p style={{ fontSize: 18 }}>Our forecast against FPL's own projection, both fixed before the deadline and scored on every player.</p>
       <div className="row" style={{ justifyContent: "space-between", margin: "16px 0 4px" }}>
         <div className="seg" aria-label="Measure">{METRICS.map((x) => <button key={x.k} className={x.k === m.k ? "on" : ""} onClick={() => setKey(x.k)}>{x.label}</button>)}</div>
-        <div className="legend" style={{ margin: 0, fontSize: 13 }}><span><i className="dotkey" style={{ background: "var(--accent)" }} />Quantitative FPL</span><span><i className="dotkey" style={{ background: "var(--series-1)" }} />FPL</span></div>
+        <div className="legend" style={{ margin: 0, fontSize: 13 }}><span><i className="dotkey" style={{ background: "var(--accent)" }} />QuantFPL</span><span><i className="dotkey" style={{ background: "var(--series-1)" }} />FPL</span></div>
       </div>
       <p className="muted" style={{ fontSize: 13.5, margin: "0 0 6px" }}>{m.sub[0].toUpperCase() + m.sub.slice(1)}</p>
       <Lines rows={rows} m={m} />

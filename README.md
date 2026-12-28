@@ -1,4 +1,4 @@
-# Quantitative FPL
+# QuantFPL
 
 A transfer-planning site for Fantasy Premier League, built on the xP model in the research repository
 ([xFPL](https://github.com/ofraley24/xFPL)). It reads one file, `public/data/forecast.json`, written before each
@@ -38,7 +38,7 @@ starts**; it is labelled quietly in the metric names and explained in the paper.
 
 | page | what it does |
 | --- | --- |
-| Overview | the personalised front page: your situation (field: top 10k / top 100k / all managers; aim: best gain / protect a lead / steady differentials / chase upside, shared with Transfer Strategies), top 10 by xP for the gameweek with EO and distributions, 10 differentials (under 10% EO, not in your squad) with risk class and P(10+) or the template to cover, a captain shortlist (safest / best gain on the field / upside), and 'Same xP, different stories'. Picks and classes come from `src/strategy.tsx`, shared with Transfer Strategies |
+| Overview | the gameweek in three parts (`Overview.tsx`): your team, the top players, the matches. Before the deadline: expected points and goals. After it: the same bars with points and goals scored, your score and mini-league (`Live.tsx`) |
 | Projections | xP over any gameweek range, xP per £m, haul chance; fixture cells you can switch off; filters incl. ownership and probable starters |
 | Projections: Props | one event at a time as a ranked bar chart (`Events.tsx`); click a player for their other chances. Goals and assists of the next gameweek show the betting odds when `player_odds.json` is there (`xFPL/pipeline/player_odds.py`: margin removed, no bookmaker names or prices). Follows the xP toggle |
 | Transfer Strategies | every pick scored against a field (top 10k / top 100k elite EO, or all managers' ownership): expected gain on the field xP × (1 − EO), volatility relative to the typical for the player's position and xP (leave-one-out local regression), classes Template (50%+ EO) / Steady differential / Punt, rank swing abs(1 − EO) × SD; differential map; strategy views (best gain / protect a lead / steady differentials / chase upside); upside swaps; captains with gain on the field xP × (2 − EO); the full elite ownership table (top-10k census, top-100k sample, 95% margins). Multi-gameweek totals assume independent fixtures and hold EO fixed |

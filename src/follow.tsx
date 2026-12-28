@@ -1,13 +1,7 @@
-// Follow prompts for X (the main channel) and Bluesky: a button in the sidebar, an icon in the mobile bar, and a card at
-// the end of each page that can be dismissed (it comes back after 30 days). The X link is FPL's follow intent, so a
-// signed-in visitor follows in one click.
-import { useStored } from "./data";
-
+// Links to the site's X and Bluesky accounts: two small icons at the foot of the sidebar.
 export const X_HANDLE = "quantitativeFPL";
-export const X_FOLLOW = `https://x.com/intent/follow?screen_name=${X_HANDLE}`;
 export const X_PROFILE = `https://x.com/${X_HANDLE}`;
 export const BSKY = "https://bsky.app/profile/quantfpl.com";
-const PITCH = "Fixture ratings, captain picks and how the model did, every gameweek.";
 
 export const XLogo = ({ size = 14 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" style={{ display: "inline-block", verticalAlign: "-0.15em" }}>
@@ -21,38 +15,9 @@ const BskyLogo = ({ size = 13 }: { size?: number }) => (
   </svg>
 );
 
-/** Sidebar: a full-width follow button with one line on what followers get, Bluesky beside it. */
-export function FollowSide() {
-  return (
-    <div className="follow-side">
-      <a className="btn primary follow-btn" href={X_FOLLOW} target="_blank" rel="me noopener"><XLogo /> Follow on X</a>
-      <div className="follow-sub">@{X_HANDLE}: {PITCH.charAt(0).toLowerCase() + PITCH.slice(1)} Also on <a href={BSKY} target="_blank" rel="me noopener"><BskyLogo /> Bluesky</a>.</div>
-    </div>
-  );
-}
-
-/** Mobile bar: the X follow link as an icon, always in reach. */
-export const FollowIcon = () => (
-  <a className="btn small follow-icon" href={X_FOLLOW} target="_blank" rel="me noopener" aria-label={`Follow @${X_HANDLE} on X`} title={`Follow @${X_HANDLE} on X`}><XLogo /> Follow</a>
+export const Social = () => (
+  <div className="social">
+    <a href={X_PROFILE} target="_blank" rel="me noopener" aria-label="QuantFPL on X" title="QuantFPL on X"><XLogo /></a>
+    <a href={BSKY} target="_blank" rel="me noopener" aria-label="QuantFPL on Bluesky" title="QuantFPL on Bluesky"><BskyLogo size={15} /></a>
+  </div>
 );
-
-const MONTH = 30 * 24 * 3600 * 1000;
-
-/** End of each page: a short card, dismissible for 30 days. */
-export function FollowCard() {
-  const [dismissed, setDismissed] = useStored<number>("follow:dismissed", 0);
-  if (Date.now() - dismissed < MONTH) return null;
-  return (
-    <aside className="follow-card" aria-label="Follow Quantitative FPL">
-      <div>
-        <div className="follow-title">Get each gameweek's forecast in your feed</div>
-        <div className="muted">{PITCH}</div>
-      </div>
-      <div className="follow-actions">
-        <a className="btn primary" href={X_FOLLOW} target="_blank" rel="me noopener"><XLogo /> Follow on X</a>
-        <a className="btn" href={BSKY} target="_blank" rel="me noopener"><BskyLogo /> Bluesky</a>
-        <button className="follow-x" onClick={() => setDismissed(Date.now())} aria-label="Hide for 30 days" title="Hide for 30 days">×</button>
-      </div>
-    </aside>
-  );
-}

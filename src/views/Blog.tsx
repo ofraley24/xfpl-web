@@ -26,7 +26,7 @@ export default function Blog() {
   const post = postFromPath(path);
   const isPostPath = /^\/blog\/./.test(path);
   useEffect(() => {
-    if (post) setMeta(`${post.title} · Quantitative FPL`, post.description);
+    if (post) setMeta(`${post.title} · QuantFPL`, post.description);
     else { const m = BY_KEY.get("blog")!; setMeta(m.title, m.description); }
   }, [post]);
   if (post) return <PostView post={post} />;
@@ -65,7 +65,7 @@ function PostView({ post }: { post: Post }) {
       <div><a className="side-link" {...internal("/blog")}>← All deep dives</a></div>
       <div className="kicker" style={{ marginTop: 18 }}>{post.kicker ?? "Deep dive"}</div>
       <h1>{post.title}</h1>
-      <div className="byline">Quantitative FPL · {fmtDate(post.date)} · {readMins(post)} min read{post.draft && <> · <b>draft (not published)</b></>}</div>
+      <div className="byline">QuantFPL · {fmtDate(post.date)} · {readMins(post)} min read{post.draft && <> · <b>draft (not published)</b></>}</div>
       <div className="post-body" dangerouslySetInnerHTML={{ __html: post.html }} />
       <div className="post-foot byline">
         <a href={share} target="_blank" rel="noopener"><XLogo /> Share on X</a>

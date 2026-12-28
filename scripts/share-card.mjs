@@ -109,7 +109,7 @@ td.h { text-align: right; color: ${ACCENT}; font-weight: 650; width: 70px; }
 .url { font-family: "Newsreader", serif; font-size: 26px; font-weight: 600; color: ${INK}; font-variation-settings: "opsz" 72; }
 .url i { color: ${ACCENT}; font-style: normal; }
 </style></head><body>
-<div class="mast"><div class="word">Quantitative <i>FPL</i></div><div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div></div>
+<div class="mast"><div class="word">Quant<i>FPL</i></div><div class="kicker">Gameweek ${gw} · deadline ${esc(when)}</div></div>
 <h1>The model's GW${gw} picks</h1>
 <div class="cols">
   <div class="col"><h2>Captain shortlist</h2><table><tr><th>Player · opponent</th><th>xP</th><th>10+ pts</th></tr>${captains.map(row).join("")}</table></div>

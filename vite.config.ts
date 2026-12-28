@@ -28,7 +28,7 @@ function pages(): Plugin {
       if (!existsSync(`public/${file}`)) return null;
       let v = 2166136261;                                   // FNV-1a over the PNG's bytes
       for (const b of readFileSync(`public/${file}`)) v = Math.imul(v ^ b, 16777619) >>> 0;
-      return { url: `${SITE}/${file}?v=${v.toString(36)}`, alt: `Quantitative FPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` };
+      return { url: `${SITE}/${file}?v=${v.toString(36)}`, alt: `QuantFPL: the model's gameweek ${gw} captain shortlist and differentials, with expected points and the chance of 10+ points.` };
     } catch { return null; }
   })();
   const CARD_PAGES = new Set(["overview", "planner", "events"]);
@@ -52,7 +52,7 @@ function pages(): Plugin {
       html = setMeta(html, "property", "og:type", "article");
       const ld = JSON.stringify({ "@context": "https://schema.org", "@type": "BlogPosting", headline: post.title,
         description: post.description, datePublished: post.date, url, ...(img ? { image: img } : {}),
-        author: { "@type": "Organization", name: "Quantitative FPL", url: SITE + "/" } }).replace(/</g, "\\u003c");
+        author: { "@type": "Organization", name: "QuantFPL", url: SITE + "/" } }).replace(/</g, "\\u003c");
       html = html.replace("</head>", `  <script type="application/ld+json">${ld}</script>\n  </head>`);
     }
     if (card && CARD_PAGES.has(r.key)) {
@@ -95,7 +95,7 @@ function pages(): Plugin {
       }
       const blog = ROUTE_META.find((r) => r.key === "blog")!;
       for (const p of posts) {
-        const r: RouteMeta = { ...blog, path: `/blog/${p.slug}`, title: `${p.title} · Quantitative FPL`, description: p.description, h1: p.title, summary: p.description };
+        const r: RouteMeta = { ...blog, path: `/blog/${p.slug}`, title: `${p.title} · QuantFPL`, description: p.description, h1: p.title, summary: p.description };
         this.emitFile({ type: "asset", fileName: `blog/${p.slug}.html`, source: render(base, r, p) });
       }
       const today = new Date().toISOString().slice(0, 10);

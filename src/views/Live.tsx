@@ -1,12 +1,10 @@
 // The live gameweek score of the imported FPL team: the full panel on My squad (live points on the pitch, see ../live.ts)
-// and a compact card on the Overview while a gameweek is on.
+// and the score line and mini-league on the Overview while a gameweek is on.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { go } from "../App";
 import { fmt, useApp, useStored } from "../data";
-import type { ImportedTeam } from "../fplTeam";
-import { CHIP_NAME, computeLeague, computeLive, fetchAllPicks, fetchLeague, fetchLive, fixtureDone, fixtureLive, fmtRank, overall, type FplFixture, type FplLeague, type FplLeagueRef, type FplLiveEl, type FplPicks, type LiveRaw, type LiveScore, type Overall } from "../live";
+import { CHIP_NAME, computeLeague, computeLive, fetchAllPicks, fetchLeague, fetchLive, fixtureDone, fmtRank, overall, type FplFixture, type FplLeague, type FplLeagueRef, type FplLiveEl, type FplPicks, type LiveRaw, type LiveScore, type Overall } from "../live";
 import { LivePitch } from "../pitch";
-import { ModelLive } from "./ModelLive";
 import { atLeast } from "../prob";
 
 const REFRESH_MS = 60_000;
@@ -153,6 +151,7 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
 
   const rows = useMemo(() => (league && picks && league.league.id === chosen?.id ? computeLeague(league, picks, raw, d) : null), [league, picks, raw, d, chosen?.id]);
   if (!leagues.length) return null;
+  const over = raw.fixtures.length > 0 && raw.fixtures.every(fixtureDone);
 
   return (
     <div style={{ marginTop: 18 }}>
@@ -166,7 +165,7 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
       {!rows ? <p className="muted">Loading every manager's team…</p> : (
         <div className="tablewrap">
           <table className="t" style={{ width: "100%", marginTop: 6 }}>
-            <thead><tr><th className="r">#</th><th>Team</th><th className="r">GW</th><th className="r" title="Projected gameweek score: points now plus expected points still to come">Proj GW</th><th className="r">Total</th><th className="r" title="Total before the gameweek plus the projected gameweek score">Proj total</th><th className="r" title="League position if every projection comes true, and the move from now">Proj #</th></tr></thead>
+            <thead><tr><th className="r">#</th><th>Team</th><th className="r">GW</th>{!over && <th className="r" title="Projected gameweek score: points now plus expected points still to come">Proj GW</th>}<th className="r">Total</th>{!over && <><th className="r" title="Total before the gameweek plus the projected gameweek score">Proj total</th><th className="r" title="League position if every projection comes true, and the move from now">Proj #</th></>}</tr></thead>
             <tbody>
               {rows.map((r) => {
                 const me = r.entry === raw.entry.id;
@@ -179,13 +178,13 @@ export function MiniLeague({ raw }: { raw: LiveRaw }) {
                     </td>
                     <td><b>{r.team}</b> <span className="faint" style={{ fontSize: 12 }}>{r.manager}</span>{r.score?.chip && <span className="chip" style={{ marginLeft: 6 }}>{CHIP_NAME[r.score.chip] ?? r.score.chip}</span>}</td>
                     <td className="r num">{r.points ?? "–"}</td>
-                    <td className="r num muted">{r.score?.projected != null && !r.score.allDone ? fmt(r.score.projected, 0) : "–"}</td>
+                    {!over && <td className="r num muted">{r.score?.projected != null && !r.score.allDone ? fmt(r.score.projected, 0) : "–"}</td>}
                     <td className="r num"><b>{r.total}</b></td>
-                    <td className="r num muted">{r.projected != null ? fmt(r.projected, 0) : "–"}</td>
-                    <td className="r num" style={{ whiteSpace: "nowrap" }}>{r.projectedRank != null && r.projected != null ? <ProjMove from={r.rank} to={r.projectedRank} /> : "–"}</td>
+                    {!over && <td className="r num muted">{r.projected != null ? fmt(r.projected, 0) : "–"}</td>}
+                    {!over && <td className="r num" style={{ whiteSpace: "nowrap" }}>{r.projectedRank != null && r.projected != null ? <ProjMove from={r.rank} to={r.projectedRank} /> : "–"}</td>}
                   </tr>,
                   open === r.entry && r.score && (
-                    <tr key={`${r.entry}-pitch`}><td colSpan={7} style={{ padding: "8px 0" }}>
+                    <tr key={`${r.entry}-pitch`}><td colSpan={over ? 4 : 7} style={{ padding: "8px 0" }}>
                       <div style={{ maxWidth: 520, margin: "0 auto" }}><LivePitch score={r.score} caption={`${r.team}: ${r.score.points} pts${r.score.projected != null && !r.score.allDone ? ` · heading for about ${fmt(r.score.projected, 0)}` : ""}`} /></div>
                     </td></tr>
                   ),
@@ -230,7 +229,7 @@ export default function LivePanel({ teamId }: { teamId: number }) {
 
 /** The forecast's gameweek once its deadline has passed: FPL's fixtures and live points, every minute while a match
  *  is still to finish (only while the tab is visible). null before the first answer. */
-function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null {
+export function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null {
   const { official: d } = useApp();
   const gw = d.fc.deadline_gw;
   const [v, setV] = useState<{ fixtures: FplFixture[]; live: FplLiveEl[] } | null>(null);
@@ -254,54 +253,17 @@ function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] } | null
   return v;
 }
 
-/** The Overview from the deadline until the next forecast: your live score and mini-league, and how the model is doing. */
-export function LiveOverview() {
-  const { official: d } = useApp();
-  const [imported] = useStored<ImportedTeam | null>("fpl:import", null);
-  const gwLive = useGameweekLive();
-  const gw = d.fc.deadline_gw;
-  const fx = gwLive?.fixtures ?? [];
-  const inPlay = fx.filter(fixtureLive).length;
-  const allDone = fx.length > 0 && fx.every(fixtureDone);
-  const done = fx.filter(fixtureDone).length;
-  return (
-    <div className="grid" style={{ gap: 28 }}>
-      <header>
-        <div className="kicker">Gameweek {gw} · {allDone ? "finished" : inPlay ? `${inPlay} in play` : `${done} of ${fx.length || 10} matches played`}</div>
-        <h1>Gameweek {gw}{allDone ? ", final" : ", live"}{inPlay > 0 && <LiveChip />}</h1>
-        <p className="lede">{allDone ? `The next gameweek's forecast arrives soon after FPL confirms the scores.` : `Your score, your league and the model, as the matches play.`}</p>
-      </header>
-      {imported ? <LiveSummary teamId={imported.teamId} /> : (
-        <section className="panel">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <p className="sub" style={{ margin: 0 }}>Import your FPL team to follow its score and your mini-leagues live.</p>
-            <button className="btn primary" onClick={() => go("squad")}>Follow my team live →</button>
-          </div>
-        </section>
-      )}
-      {gwLive && (
-        <section className="panel">
-          <h3 style={{ margin: "0 0 4px" }}>How the model is doing</h3>
-          <ModelLive fixtures={gwLive.fixtures} live={gwLive.live} />
-        </section>
-      )}
-    </div>
-  );
-}
-
-function LiveSummary({ teamId }: { teamId: number }) {
+/** Overview: the team's score and rank in a line, and its mini-league. */
+export function LiveSummary({ teamId }: { teamId: number }) {
   const { raw, score, rank, err } = useLiveScore(teamId);
-  if (err && !score) return <section className="panel"><p style={{ color: "var(--bad)", margin: 0 }}>{err}</p></section>;
+  if (err && !score) return <section><p style={{ color: "var(--bad)", margin: 0 }}>{err}</p></section>;
   if (!score || !raw) return null;
   return (
-    <section className="panel">
-      <div className="kpis">
-        <div className="kpi"><div className="v num">{score.points}</div><div className="l">your points{score.allDone ? "" : " now"}</div></div>
-        {!score.allDone && score.projected != null && <div className="kpi"><div className="v num">{fmt(score.projected, 0)}</div><div className="l">projected final ({score.lo}–{score.hi})</div></div>}
-        {rank?.nowRank != null && <div className="kpi"><div className="v num">{fmtRank(rank.nowRank)}<Move from={rank.startRank} to={rank.nowRank} /></div><div className="l">overall rank{score.allDone ? "" : " now"}</div></div>}
-      </div>
-      <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn small" onClick={() => go("squad", "#live")}>See your team on the pitch →</button>
+    <section>
+      <div className="yours">
+        <span>Your team: <b>{score.points}</b> points{!score.allDone && score.projected != null && <>, heading for {fmt(score.projected, 0)}</>}
+          {rank?.nowRank != null && <> · rank <b>{fmtRank(rank.nowRank)}</b><Move from={rank.startRank} to={rank.nowRank} /></>}</span>
+        <button className="btn" onClick={() => go("squad", "#live")}>See it on the pitch</button>
       </div>
       <MiniLeague raw={raw} />
     </section>

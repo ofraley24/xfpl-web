@@ -1,127 +1,194 @@
+// The gameweek on one page, the same three parts before and after the deadline: your team, the players, the matches.
+// Before it, expected points and goals; from the deadline until the next forecast, the same bars with what happened.
 import { useMemo } from "react";
 import { go, linkTo } from "../App";
-import { fmt, pct, useApp, useStored, XP_LABEL } from "../data";
-import { useJson } from "../evidence";
-import { AIM_BUTTON, FIELD_BUTTON, FIELD_LABEL, forAim, scorePool, TEMPLATE_OWN, type Aim, type Field, type Row } from "../strategy";
+import { fixtureKey, fmt, pct, useApp, useStored } from "../data";
+import { importStale, type ImportedTeam } from "../fplTeam";
+import { fixtureDone, fixtureLive, type FplFixture, type FplLiveEl } from "../live";
+import { atLeast, mean, sumAll } from "../prob";
+import { bestLineup } from "../squad";
 import type { Player } from "../types";
-import { NoteRef, Notes, StandinNote, PlayerName, PmfBars, PosChip, StatusChip, TeamShort } from "../ui";
-import type { Elite } from "./EliteTable";
-import { LiveOverview } from "./Live";
+import { Notes, PosChip, StandinNote, StatusChip } from "../ui";
+import { LiveSummary, useGameweekLive } from "./Live";
 
-const DIFF_OWN = 0.1;   // a differential: owned by under 10% of the field
-const SHOW = 5;         // rows per list
+const DIFF_OWN = 10;    // a differential: owned by under 10% of managers
+const SHOW = 10;
+type View = "xp" | "haul" | "diff";
+type LiveView = "ours" | "scorers";
 
-/** Before the deadline: what to do this gameweek. From the deadline until the next forecast: the gameweek live. */
 export default function Overview() {
-  const { d } = useApp();
-  return Date.now() > new Date(d.fc.deadline_utc).getTime() ? <LiveOverview /> : <PlanOverview />;
+  const { official } = useApp();
+  return Date.now() > new Date(official.fc.deadline_utc).getTime() ? <During /> : <Before />;
 }
 
-function PlanOverview() {
-  const { d, excluded, mode, squad } = useApp();
-  const { v: el } = useJson<Elite>("/data/elite_ownership.json");
+function Before() {
+  const { d, mode } = useApp();
   const gw = d.fc.deadline_gw;
-  // the same stored field choice as the My squad planner, so the situation set here carries over
-  const [fieldRaw, setField] = useStored<Field>("ts:field", "top10k");
-  const [aim, setAim] = useStored<Aim>("ts:mode", "all");
-  const field: Field = el ? fieldRaw : "all";
-  const fieldName = FIELD_LABEL[field];
-  const pool = useMemo(() => scorePool({ players: d.players, el: el ?? null, field, from: gw, to: gw, excluded, haulLine: 10, target: 10 }),
-    [d, el, field, gw, excluded]);
-  const owned = useMemo(() => new Set(squad), [squad]);
-  const top = useMemo(() => [...pool].sort((a, b) => b.xp - a.xp).slice(0, SHOW), [pool]);
-  const picks = useMemo(() => (aim === "protect" ? forAim(pool, "protect")
-    : forAim(pool.filter((r) => r.own < DIFF_OWN && !owned.has(r.p.id)), aim)).slice(0, SHOW), [pool, aim, owned]);
-  const captains = useMemo(() => {
-    const best = (k: (r: Row) => number) => pool.reduce<Row | null>((m, r) => (!m || k(r) > k(m) ? r : m), null);
-    return [
-      { label: "Safest", note: "highest xP", r: best((r) => r.xp) },
-      { label: "Best gain", note: `against the ${fieldName}`, r: best((r) => r.xp * (2 - r.eo)) },
-      { label: "Upside bet", note: "likeliest 20+", r: best((r) => r.haul) },
-    ];
-  }, [pool, fieldName]);
-  const opp = (p: Player) => p.fixtures.filter((f) => f.gw === gw).map((f) => (f.home ? d.teams.get(f.opp)?.short : d.teams.get(f.opp)?.short.toLowerCase())).join(", ");
-  const deadline = new Date(d.fc.deadline_utc);
-  const stale = el && el.gw < gw;
-  const Who = ({ r }: { r: Row }) => (
-    <td><div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /><StatusChip p={r.p} />
-      {owned.has(r.p.id) && <span className="chip" style={{ background: "var(--accent-soft)", color: "var(--accent)" }}>yours</span>}</div>
-      <div className="faint" style={{ fontSize: 11.5, whiteSpace: "nowrap" }}><TeamShort id={r.p.team} /> · {opp(r.p)} · {fmt(100 * r.own, 0)}% owned</div></td>
-  );
-  const List = ({ rows }: { rows: Row[] }) => (
-    <table className="plain" style={{ marginTop: 6, width: "100%" }}>
-      <tbody>{rows.map((r) => (
-        <tr key={r.p.id}><Who r={r} />
-          <td className="r serif" style={{ fontSize: 20, fontWeight: 600, verticalAlign: "middle" }}>{fmt(r.xp)}</td>
-          <td style={{ paddingTop: 2, paddingBottom: 0, verticalAlign: "middle" }}><PmfBars pmf={r.pm} width={112} height={24} maxPts={20} /></td></tr>
-      ))}</tbody>
-    </table>
-  );
-  const pickTitle = aim === "protect" ? "Template to cover" : aim === "chase" ? "Punts" : "Differentials";
-
   return (
-    <div className="grid" style={{ gap: 28 }}>
-      <header>
-        <div className="kicker">Gameweek {gw} · deadline {deadline.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</div>
-        <h1>Forecasting points distributions to personalise your strategy.</h1>
-        <p className="lede">Every player's full range of outcomes, scored against the managers you are competing with.</p>
-        <div className="row" style={{ gap: 8, marginTop: 10, fontSize: 14 }}>
-          <span className="muted">Competing with</span>
-          <select value={field} onChange={(e) => setField(e.target.value as Field)}>
-            {(["top10k", "top100k", "all"] as const).map((k) => <option key={k} value={k} disabled={k !== "all" && !el}>{FIELD_BUTTON[k]}</option>)}
-          </select>
-          <span className="muted">aiming to</span>
-          <select value={aim} onChange={(e) => setAim(e.target.value as Aim)}>
-            {(["all", "protect", "steady", "chase"] as const).map((k) => <option key={k} value={k}>{AIM_BUTTON[k]}</option>)}
-          </select>
-          {field !== "all" && stale && <NoteRef n={1} label="last week's ownership" />}
-        </div>
-      </header>
-
-      <section className="two">
-        <div className="panel">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-            <h3 style={{ margin: 0 }}>Top {SHOW}</h3><span className="metric-note">xP · {XP_LABEL[mode]}</span>
-          </div>
-          <List rows={top} />
-          <button className="btn small" style={{ marginTop: 8 }} onClick={() => go("planner")}>All projections →</button>
-        </div>
-        <div className="panel">
-          <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-            <h3 style={{ margin: 0 }}>{pickTitle}</h3>
-            <span className="metric-note">{aim === "protect" ? `${Math.round(100 * TEMPLATE_OWN)}%+ owned` : `under ${Math.round(100 * DIFF_OWN)}% owned`} · {fieldName}</span>
-          </div>
-          {picks.length ? <List rows={picks} /> : <p className="muted">No players fit this aim this gameweek.</p>}
-          <button className="btn small" style={{ marginTop: 8 }} onClick={() => go("squad")}>Plan transfers →</button>
-        </div>
-      </section>
-
-      <section className="panel">
-        <h3 style={{ margin: "0 0 4px" }}>Captain</h3>
-        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 6 }}>
-          {captains.map(({ label, note, r }) => r && (
-            <div key={label}>
-              <div className="kicker" style={{ marginBottom: 4 }}>{label}</div>
-              <div className="row" style={{ gap: 6 }}><PosChip pos={r.p.pos} /><PlayerName p={r.p} /></div>
-              <div className="row" style={{ gap: 8, alignItems: "baseline", marginTop: 2 }}>
-                <span className="serif" style={{ fontSize: 26, fontWeight: 600 }}>{fmt(2 * r.xp)}</span>
-                <span className="faint" style={{ fontSize: 12 }}>{note} · {pct(r.haul)} chance of 20+</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
+    <div className="overview">
+      <h1>Gameweek {gw}</h1>
+      <p className="when">Deadline {new Date(d.fc.deadline_utc).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+      <YourTeam />
+      <Players />
+      <Matches />
       <Notes>
-        <li>{field === "all" ? <>Against all managers, ownership is FPL's overall ownership.</>
-          : stale ? <><b>Ownership is from the {fieldName}'s GW{el!.gw} teams, not this week's.</b> FPL hides everyone's picks until the
-            deadline, so their transfers and captains for GW{gw} can't be seen yet.</>
-          : <>Ownership is from gameweek {el!.gw} {fieldName} teams.</>} The captain's "best gain" weighs xP by how many
-          of them captain him (effective ownership).</li>
-        <li>xP is {XP_LABEL[mode]}; the bars are each player's points distribution. <a {...linkTo("paper")}>How the model works</a>.
-          Opponents in capitals are home games (ARS), lower case away (ars).</li>
+        <li>{mode === "full" ? "Expected points include the risk that a player is benched or rested." : "Expected points assume the player starts."} <a {...linkTo("paper")}>How it works</a>.</li>
         <StandinNote />
       </Notes>
     </div>
+  );
+}
+
+function During() {
+  const { official: d } = useApp();
+  const [imported] = useStored<ImportedTeam | null>("fpl:import", null);
+  const now = useGameweekLive();
+  const gw = d.fc.deadline_gw, fx = now?.fixtures ?? [];
+  const done = fx.filter(fixtureDone).length, playing = fx.filter(fixtureLive).length;
+  return (
+    <div className="overview">
+      <h1>Gameweek {gw}</h1>
+      <p className="when">{!fx.length ? "Deadline passed" : done === fx.length ? `All matches played. The gameweek ${gw + 1} forecast follows once FPL confirms the scores.`
+        : `${done} of ${fx.length} matches played${playing ? `, ${playing} in play` : ""}`}</p>
+      {imported ? <LiveSummary teamId={imported.teamId} /> : <Import text="Import your FPL team to follow its score and your mini-leagues." />}
+      {now && <PlayersNow live={now.live} fixtures={now.fixtures} />}
+      <Matches now={now?.fixtures} />
+    </div>
+  );
+}
+
+const Import = ({ text }: { text: string }) => (
+  <section className="yours"><span>{text}</span><button className="btn" onClick={() => go("squad")}>Import team</button></section>
+);
+
+function YourTeam() {
+  const { d, squad, excluded } = useApp();
+  const [imported] = useStored<ImportedTeam | null>("fpl:import", null);
+  const gw = d.fc.deadline_gw;
+  const best = useMemo(() => bestLineup(squad.map((id) => d.byId.get(id)!), gw, excluded), [squad, d, gw, excluded]);
+  if (squad.length !== 15) return <Import text="Import your FPL team for its best XI, transfers and live score." />;
+  const stale = imported && importStale(imported, gw - 1);
+  return (
+    <section className="yours">
+      <span>{stale ? `${stale}.` : <>Your best XI: <b>{fmt(best.points)}</b> expected points{best.captain && <>, with <b>{best.captain.name}</b> as captain</>}</>}</span>
+      <button className="btn" onClick={() => go("squad")}>{stale ? "Update team" : "My squad"}</button>
+    </section>
+  );
+}
+
+function useOpponents(gw: number) {
+  const { d } = useApp();
+  return (p: Player) => p.fixtures.filter((f) => f.gw === gw).map((f) => `${d.teams.get(f.opp)?.short} (${f.home ? "H" : "A"})`).join(", ");
+}
+
+/** Fit, probable starters of the gameweek, ranked. */
+function Players() {
+  const { d, excluded, openPlayer } = useApp();
+  const [view, setView] = useStored<View>("ov:players", "xp");
+  const gw = d.fc.deadline_gw, opp = useOpponents(gw);
+  const pool = useMemo(() => d.players.flatMap((p) => {
+    const fx = p.fixtures.filter((f) => f.gw === gw && f.pmf && !excluded.has(fixtureKey(p.id, f.fixture)));
+    if (!fx.some((f) => f.xi) || (p.status !== "a" && !(p.status === "d" && (p.chance_next ?? 0) >= 75))) return [];
+    const pm = sumAll(fx.map((f) => f.pmf!));
+    return [{ p, xp: mean(pm), haul: atLeast(pm, 10) }];
+  }), [d, gw, excluded]);
+  const val = (r: (typeof pool)[number]) => (view === "haul" ? r.haul : r.xp);
+  const rows = pool.filter((r) => view !== "diff" || r.p.own < DIFF_OWN).sort((a, b) => val(b) - val(a)).slice(0, SHOW);
+  const max = Math.max(0.01, ...rows.map(val));
+  return (
+    <section className="props">
+      <h2>Players</h2>
+      <div className="seg events" aria-label="Players">
+        <button className={view === "xp" ? "on" : ""} onClick={() => setView("xp")}>Expected points</button>
+        <button className={view === "haul" ? "on" : ""} onClick={() => setView("haul")}>10+ points</button>
+        <button className={view === "diff" ? "on" : ""} onClick={() => setView("diff")}>Differentials</button>
+      </div>
+      {view !== "xp" && <p className="muted cap">{view === "haul" ? "Chance of 10 or more points" : `Expected points of players owned by under ${DIFF_OWN}%`}</p>}
+      {rows.map((r, i) => (
+        <button key={r.p.id} className="pbar" onClick={() => openPlayer(r.p.id)}>
+          <span className="rank">{i + 1}</span>
+          <span className="who"><PosChip pos={r.p.pos} /><b>{r.p.name}</b><StatusChip p={r.p} /><span className="faint">{opp(r.p)}</span></span>
+          <span className="track"><i style={{ width: `${(100 * val(r)) / max}%` }} /></span>
+          <b className="val">{view === "haul" ? pct(r.haul) : fmt(r.xp)}</b>
+        </button>
+      ))}
+      <a className="more" {...linkTo("planner")}>All projections</a>
+    </section>
+  );
+}
+
+/** Points scored against the forecast: our ten highest, or the gameweek's ten best scorers. */
+function PlayersNow({ live, fixtures }: { live: FplLiveEl[]; fixtures: FplFixture[] }) {
+  const { official: d, openPlayer } = useApp();
+  const [view, setView] = useStored<LiveView>("ov:live", "ours");
+  const gw = d.fc.deadline_gw, opp = useOpponents(gw);
+  const pool = useMemo(() => {
+    const started = new Set(fixtures.filter((f) => f.started).map((f) => f.id)), el = new Map(live.map((e) => [e.id, e]));
+    return d.players.flatMap((p) => {
+      const fx = p.fixtures.filter((f) => f.gw === gw && f.pmf);
+      if (!fx.length) return [];
+      return [{ p, xp: mean(sumAll(fx.map((f) => f.pmf!))), pts: fx.some((f) => started.has(f.fixture)) ? el.get(p.id)?.stats.total_points ?? 0 : null }];
+    });
+  }, [d, gw, live, fixtures]);
+  const rows = (view === "ours" ? [...pool].sort((a, b) => b.xp - a.xp) : pool.filter((r) => (r.pts ?? 0) > 0).sort((a, b) => b.pts! - a.pts! || b.xp - a.xp)).slice(0, SHOW);
+  const max = Math.max(1, ...rows.flatMap((r) => [r.xp, r.pts ?? 0]));
+  return (
+    <section className="props">
+      <h2>Players</h2>
+      <div className="seg events" aria-label="Players">
+        <button className={view === "ours" ? "on" : ""} onClick={() => setView("ours")}>Our top ten</button>
+        <button className={view === "scorers" ? "on" : ""} onClick={() => setView("scorers")}>Top scorers</button>
+      </div>
+      <div className="legend cap"><span><i className="dotkey" style={{ background: "var(--accent)" }} />Expected points</span><span><i className="oddskey" />Points scored</span></div>
+      {rows.map((r, i) => (
+        <button key={r.p.id} className="pbar two" onClick={() => openPlayer(r.p.id)}>
+          <span className="rank">{i + 1}</span>
+          <span className="who"><PosChip pos={r.p.pos} /><b>{r.p.name}</b><span className="faint">{opp(r.p)}</span></span>
+          <span className="track"><i style={{ width: `${(100 * r.xp) / max}%` }} />{r.pts != null && <em style={{ left: `${(100 * Math.max(0, r.pts)) / max}%` }} />}</span>
+          <b className="val">{r.pts ?? "–"}</b>
+          <span className="odds">{fmt(r.xp)}</span>
+        </button>
+      ))}
+      {!rows.length && <p className="muted">No match has kicked off yet.</p>}
+    </section>
+  );
+}
+
+/** Each match as two bars from the middle: expected goals, and the goals scored once it has started. */
+function Matches({ now }: { now?: FplFixture[] }) {
+  const { official: d } = useApp();
+  const gw = d.fc.deadline_gw;
+  const ms = useMemo(() => [...d.fixtures.values()].filter((f) => f.gw === gw).sort((a, b) => a.kickoff.localeCompare(b.kickoff) || a.id - b.id), [d, gw]);
+  const byId = new Map(now?.map((f) => [f.id, f])), any = !!now?.some((f) => f.started);
+  const goals = (f?: FplFixture) => (f?.started ? [f.team_h_score ?? 0, f.team_a_score ?? 0] : null);
+  const max = Math.max(1, ...ms.flatMap((m) => [m.xg_home, m.xg_away, ...(goals(byId.get(m.id)) ?? [])]));
+  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+  const Side = ({ team, xg, g, away }: { team: number; xg: number; g?: number; away?: boolean }) => (
+    <span className={`mside${away ? " away" : ""}`}>
+      <b title={d.teams.get(team)?.name}><span className="long">{d.teams.get(team)?.name}</span><span className="short">{d.teams.get(team)?.short}</span></b>
+      <span className="n">{fmt(xg)}</span>
+      <span className="mtrack"><i style={{ width: `${(100 * xg) / max}%` }} />{g !== undefined && <em style={{ [away ? "left" : "right"]: `${(100 * g) / max}%` }} />}</span>
+    </span>
+  );
+  return (
+    <section>
+      <h2>Matches</h2>
+      <div className="legend cap"><span><i className="dotkey" style={{ background: "var(--series-1)" }} />Expected goals</span>{any && <span><i className="oddskey" />Goals scored</span>}</div>
+      {ms.map((m, i) => {
+        const f = byId.get(m.id), g = goals(f), first = i === 0 || day(ms[i - 1].kickoff) !== day(m.kickoff);
+        return (
+          <div key={m.id}>
+            {first && <div className="mday">{day(m.kickoff)}</div>}
+            <div className="match">
+              <Side team={m.home} xg={m.xg_home} g={g?.[0]} />
+              <span className="mid">{g ? <><b>{g[0]}–{g[1]}</b>{f && !fixtureDone(f) && <small>{f.minutes}'</small>}</>
+                : new Date(m.kickoff).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span>
+              <Side team={m.away} xg={m.xg_away} g={g?.[1]} away />
+            </div>
+          </div>
+        );
+      })}
+      <a className="more" {...linkTo("fixtures")}>All fixtures</a>
+    </section>
   );
 }
