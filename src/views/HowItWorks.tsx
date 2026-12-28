@@ -106,7 +106,7 @@ function TeamStep() {
         <Eq tex={String.raw`\log \lambda_{\text{home}} = c + h + \frac{a_{\text{home}} - d_{\text{away}}}{\sigma}, \qquad \log \mu_{\text{away}} = c + \frac{a_{\text{away}} - d_{\text{home}}}{\sigma}`} />
         <p>Ratings start in 2014 and cover six leagues. After a match they move in proportion to the surprise, measured on a blend of non-penalty xG and goals. Three terms are learned as matches are played: home advantage
           behind closed doors (it roughly halved during COVID), and slow drifts in each league's scoring and home advantage. A fixture always uses the ratings as they stood at the deadline.</p>
-        <p>From version 2, these ratings are blended with a second set fitted to the betting odds of matches already played, which gets three quarters of the weight. The strengths shown here are read back from the published expected goals of the coming fixtures.</p>
+        <p>From version 2, these ratings are blended with a second set fitted to the betting odds of matches already played, which gets three quarters of the weight. About a day before the deadline, the coming match's own odds replace them where available. The strengths shown here are read back from the published expected goals of the coming fixtures.</p>
       </Maths>
     </Step>
   );
@@ -191,7 +191,7 @@ function PlaysStep() {
       </>}
       <Maths>
         <Eq tex={String.raw`xP = P(\text{start})\,\mathbb{E}[\text{points}\mid\text{start}] + P(\text{sub})\,\mathbb{E}[\text{points}\mid\text{sub}]`} />
-        <p>Versions 1 and 2 use league line-ups, and apply injury flags by a rule of thumb. Version 4 learns what flags mean from their history since 2021, adds cup and European line-ups and FPL transfers, and
+        <p>Version 1 uses league line-ups, and applies injury flags by a rule of thumb. Version 2 learns what flags mean from their history since 2021, adds cup and European line-ups and FPL transfers, and
           has a neural network read each squad together, so one player's absence raises another's chance. It runs again a few hours before the deadline. <a {...linkTo("testing")}>Results →</a></p>
       </Maths>
     </Step>
@@ -242,14 +242,14 @@ function DistributionStep() {
 // ---------------------------------------------------------------- versions
 function Versions() {
   const { published: d } = useApp();
-  const m = /^v(\d)/.exec(d.fc.model.tag), now = m ? Number(m[1]) : 1;   // 'live' is version 1
+  const now = /^v\d/.test(d.fc.model.tag) ? 2 : 1;   // 'live' is version 1; xFPL's v2 (first draft) and v4 are version 2 here
   return (
     <section className="step" id="versions">
       <h3>Model versions</h3>
       <table className="plain"><tbody>{VERSIONS.map((x) => (
         <tr key={x.v}><td style={{ whiteSpace: "nowrap" }}><b>Version {x.v}</b>{x.v === now && <div style={{ color: "var(--accent)", fontSize: 12.5 }}>current</div>}</td><td style={{ whiteSpace: "nowrap" }}>{x.gws}</td><td>{x.what}</td></tr>
       ))}</tbody></table>
-      <p className="muted" style={{ fontSize: 13.5, marginTop: 8 }}>Gameweeks of 2026-27. Version 3 was not published.</p>
+      <p className="muted" style={{ fontSize: 13.5, marginTop: 8 }}>Gameweeks of 2026-27. The first version 2 forecast after each gameweek is a draft: the coming match's odds, cup line-ups and learned injury flags come in about a day before the deadline.</p>
     </section>
   );
 }

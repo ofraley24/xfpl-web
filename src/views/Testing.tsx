@@ -11,7 +11,7 @@ const pct = (x: number, d = 0) => `${(100 * x).toFixed(d)}%`;
 const COLOR = { dev: "var(--series-1)", sealed: "var(--series-2)", live: "var(--series-3)" } as const;
 type SetKey = keyof typeof COLOR;
 const KEYS: SetKey[] = ["dev", "sealed", "live"];
-const RMSE = [["Version 1", 2.964], ["Version 2", 2.953], ["Version 4", 2.917]] as const;
+const RMSE = [["Version 1", 2.964], ["Version 2", 2.917]] as const;
 
 const More = ({ title, children }: { title: string; children: ReactNode }) => <details className="maths"><summary>{title}</summary>{children}</details>;
 const Q = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => <section className="step"><h3 id={id}>{title}</h3>{children}</section>;
@@ -78,7 +78,7 @@ export default function Testing() {
           <p>Actual ÷ expected {event === "goals" ? "scorers" : "assisters"}, by forecast chance. Above 1, more than forecast; below 1, fewer.</p>
           <div className="seg" aria-label="Event">{(["goals", "assists"] as const).map((k) => <button key={k} className={k === event ? "on" : ""} onClick={() => setEvent(k)}>{k === "goals" ? "Goals" : "Assists"}</button>)}</div>
           <BiasPlot set={bias[event]} what={event === "goals" ? "scoring" : "an assist"} />
-          <p className="muted" style={{ fontSize: 13.5 }}>{bias[event].n.toLocaleString("en-GB")} outfield starts with a price in {bias.seasons.join(" and ")}, forecast by version 2, with 95% intervals. The odds' margin is fitted on the other season.</p>
+          <p className="muted" style={{ fontSize: 13.5 }}>{bias[event].n.toLocaleString("en-GB")} outfield starts with a price in {bias.seasons.join(" and ")}, forecast by an earlier build of version 2, with 95% intervals. The odds' margin is fitted on the other season.</p>
         </Q>
       )}
 
@@ -108,7 +108,7 @@ export default function Testing() {
           <tbody>{RMSE.map(([n, v]) => <tr key={n}><td><b>{n}</b></td><td className="r">{v.toFixed(3)}</td><td className="r">{v === RMSE[0][1] ? "–" : `−${(100 * (1 - v / RMSE[0][1])).toFixed(1)}%`}</td></tr>)}</tbody>
         </table>
         <More title="How versions are compared">
-          <p>Pass rules are written before each test and 2025-26 is scored after the design is frozen. Versions 2 and 4 passed. Part of these 167 gameweeks was also used to design them. Version 4's figure is for its final run, hours before the deadline.</p>
+          <p>Pass rules are written before each test and 2025-26 is scored after the design is frozen. Version 2 passed. Part of these 167 gameweeks was also used to design it. Its figure is for its final run, hours before the deadline.</p>
         </More>
       </Q>
 
