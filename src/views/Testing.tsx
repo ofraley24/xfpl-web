@@ -16,11 +16,13 @@ const RMSE = [["Version 1", 2.964], ["Version 2", 2.953], ["Version 4", 2.917]] 
 const More = ({ title, children }: { title: string; children: ReactNode }) => <details className="maths"><summary>{title}</summary>{children}</details>;
 const Q = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => <section className="step"><h3 id={id}>{title}</h3>{children}</section>;
 
-interface GoalBias extends BiasSet { seasons: string[]; n: number }
+type Counted = BiasSet & { n: number };
+interface EventBias { seasons: string[]; goals: Counted; assists: Counted }
 
 export default function Testing() {
   const { v: ev, err } = useEvidence();
-  const { v: goals } = useJson<GoalBias>("/data/goal_bias.json");   // the section is left out without the file
+  const { v: bias } = useJson<EventBias>("/data/goal_bias.json");   // the section is left out without the file
+  const [event, setEvent] = useState<"goals" | "assists">("goals");
   const [stored, setKey] = useStored<SetKey>("testing:set", "dev");
   const [ready, setReady] = useState(false);
   useEffect(() => { if (ev) setReady(true); }, [ev]);
@@ -71,11 +73,12 @@ export default function Testing() {
         </More>
       </Q>
 
-      {goals?.model && (
-        <Q id="goals" title="Goals">
-          <p>Actual ÷ expected scorers, by the chance of scoring. Above 1, more scored than forecast; below 1, fewer.</p>
-          <BiasPlot set={goals} what="scoring" />
-          <p className="muted" style={{ fontSize: 13.5 }}>{goals.n.toLocaleString("en-GB")} outfield starts with a price in {goals.seasons.join(" and ")}, forecast by version 2, with 95% intervals. The odds' margin is fitted on the other season.</p>
+      {bias?.assists && (
+        <Q id="goals" title="Goals and assists">
+          <p>Actual ÷ expected {event === "goals" ? "scorers" : "assisters"}, by forecast chance. Above 1, more than forecast; below 1, fewer.</p>
+          <div className="seg" aria-label="Event">{(["goals", "assists"] as const).map((k) => <button key={k} className={k === event ? "on" : ""} onClick={() => setEvent(k)}>{k === "goals" ? "Goals" : "Assists"}</button>)}</div>
+          <BiasPlot set={bias[event]} what={event === "goals" ? "scoring" : "an assist"} />
+          <p className="muted" style={{ fontSize: 13.5 }}>{bias[event].n.toLocaleString("en-GB")} outfield starts with a price in {bias.seasons.join(" and ")}, forecast by version 2, with 95% intervals. The odds' margin is fitted on the other season.</p>
         </Q>
       )}
 

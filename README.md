@@ -47,7 +47,7 @@ starts**; it is labelled quietly in the metric names and explained in the paper.
 | Stats | the season in charts, four tabs: team strengths and goals against xG, shooting, creating, defending and keepers (`Stats.tsx`, `StatsCharts.tsx`); a player's percentiles and shot map on click (`StatsCard.tsx`). No FPL points or prices |
 | Haul map, Compare | price vs xP scatter (position by shape and colour); side-by-side players |
 | The model: How it works | five short sections (`HowItWorks.tsx`), interactive for team strength (`src/strengths.ts`, checked by `scripts/check-strengths.mjs`), talent and playing time; maths folded away; versions by gameweek (`src/versions.ts`) |
-| The model: Testing | accuracy, calibration, goals by probability against the odds (`goal_bias.json`, `xFPL/analysis/114_goal_bias.py`), horizon, playing time, versions and leakage; one switch for the test set (`Testing.tsx`, `evidence.json`); old `#results`-style links to the paper land here |
+| The model: Testing | accuracy, calibration, goals and assists by probability against the odds (`goal_bias.json`, `xFPL/analysis/114_goal_bias.py`), horizon, playing time, versions and leakage; one switch for the test set (`Testing.tsx`, `evidence.json`); old `#results`-style links to the paper land here |
 | The model: Track record | three tabs, each one chart and one table. Points: every player, our last forecast against FPL's last projection before the deadline (`track_record.json`). Goals and assists: against the betting odds, starters only (`odds_record.json`, `xFPL/analysis/113_odds_record.py`; the tabs hide without the file) |
 
 ## Data contract (`forecast.json`, schema 4)
