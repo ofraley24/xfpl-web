@@ -218,7 +218,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
                 <div className="nav-label" style={{ margin: "0 0 4px" }}>xP shown</div>
                 <div className="seg">
                   <button className={mode === "start" ? "on" : ""} onClick={() => setMode("start")} title="Expected FPL points if the player starts">If he starts</button>
-                  <button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")} title="Expected FPL points weighted by the chance he starts or comes on; FPL's injury flags applied as a rule of thumb">Full model</button>
+                  <button className={mode === "full" ? "on" : ""} onClick={() => setMode("full")} title="Expected FPL points weighted by the chance he starts or comes on, including FPL's injury flags">Full model</button>
                 </div>
               </div>
             )}

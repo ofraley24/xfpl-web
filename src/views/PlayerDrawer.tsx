@@ -84,7 +84,7 @@ export default function PlayerDrawer({ id, onClose }: { id: number; onClose: () 
                 </div>
                 {f.p_start !== undefined && (
                   <div className="row muted" style={{ fontSize: 12, gap: 12 }}>
-                    <span title="Chance he starts (availability model; FPL's injury flags applied as a rule of thumb)">starts {pct(f.p_start)}</span>
+                    <span title="Chance he starts (availability model, including FPL's injury flags)">starts {pct(f.p_start)}</span>
                     <span title="Chance he comes off the bench">comes on {pct(f.p_sub ?? 0)}</span>
                     <span title="Chance he does not play (0 points)">doesn't play {pct(Math.max(1 - f.p_start - (f.p_sub ?? 0), 0))}</span>
                     {mode === "full"

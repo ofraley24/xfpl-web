@@ -102,7 +102,7 @@ export default function Testing() {
       {ev.availability && ev.full && <WhoPlays a={ev.availability} f={ev.full} />}
 
       <Q id="versions" title="Model versions">
-        <p>All versions on the same 167 gameweeks, 2021-22 to 2025-26. Most of the gain comes from predicting who plays.</p>
+        <p>Both versions on the same 167 gameweeks, 2021-22 to 2025-26. Most of the gain comes from predicting who plays.</p>
         <table className="plain" style={{ maxWidth: 520 }}>
           <thead><tr><th></th><th className="r">Typical error (RMSE)</th><th className="r">Against version 1</th></tr></thead>
           <tbody>{RMSE.map(([n, v]) => <tr key={n}><td><b>{n}</b></td><td className="r">{v.toFixed(3)}</td><td className="r">{v === RMSE[0][1] ? "–" : `−${(100 * (1 - v / RMSE[0][1])).toFixed(1)}%`}</td></tr>)}</tbody>
@@ -162,7 +162,7 @@ function WhoPlays({ a, f }: { a: AvailabilityEvidence; f: FullEvidence }) {
         <figcaption>{a.rows.toLocaleString("en-GB")} player-fixtures, 2019-20 to 2024-25, in ten groups.</figcaption></figure>
       <More title="Points for every player, not only starters">
         <p>Weighting points by the chance of playing, actual points were {pct(f.overall.ratio, 1)} of predicted over {f.rows.toLocaleString("en-GB")} player-fixtures,
-          and the 80% range contained {pct(f.pit.c80)}. These backtests have no injury flags, because FPL keeps no history of them.</p>
+          and the 80% range contained {pct(f.pit.c80)}. These backtests are for version 1 and leave out injury flags.</p>
         <div className="halves">
           <figure><RatioChart lo={0.8} hi={1.2} rows={[...f.by_season.map((s) => ({ label: s.season, r: s })), ...f.by_position.map((s) => ({ label: s.pos, r: s }))].map((x) => ({ label: x.label, series: [{ name: "Every player", color: "var(--series-1)", ...ratioOf(x.r) }] }))} />
             <figcaption>Actual ÷ predicted, by season and position.</figcaption></figure>
