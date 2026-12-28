@@ -53,8 +53,9 @@ if (stats.length) {
 }
 
 // evidence (validation results), the live track record, top-10k/100k ownership (pipeline/12_fetch_elite_ownership.py)
-// and the predicted league table (analysis/47_export_league_table.py)
-for (const f of ["evidence.json", "track_record.json", "elite_ownership.json", "league_table.json"]) {
+// and the predicted league table (analysis/47_export_league_table.py); the betting odds and our record against them (pipeline/save_odds.py,
+// analysis/113_odds_record.py, 114_goal_bias.py; the pages work without these three)
+for (const f of ["evidence.json", "track_record.json", "elite_ownership.json", "league_table.json", "player_odds.json", "odds_record.json", "goal_bias.json"]) {
   if (existsSync(join(src, f))) {
     copyFileSync(join(src, f), join(dst, f));
     console.log(`sync-data: ${f} -> public/data/${f}`);
