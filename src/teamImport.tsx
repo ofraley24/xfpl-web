@@ -23,7 +23,8 @@ export function useTeamImport(setImported: (t: ImportedTeam) => void, setFree: (
       setBank(Math.round((cost + t.bankFpl - BUDGET) * 10) / 10);
       return true;
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      const m = e instanceof Error ? e.message : String(e);
+      setErr(m.startsWith("FPL returned") ? "FPL isn't answering right now. It often closes for a while after a deadline, so try again later." : m);
       return false;
     } finally {
       setBusy(false);

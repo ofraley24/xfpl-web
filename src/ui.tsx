@@ -124,8 +124,9 @@ export function PlayerSearch({ onPick, filter, placeholder = "Search player…" 
 }
 
 /** Interactive bar histogram of a points distribution: hover a bar for P(exactly x) and P(at least x).
- *  `scale`: the probability drawn at full height, so that several charts can share one scale. */
-export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20, scale }: { pmf: { lo: number; p: number[] }; width?: number; height?: number; maxPts?: number; scale?: number }) {
+ *  `scale`: the probability drawn at full height, so that several charts can share one scale.
+ *  `mark`: the points scored, marked above their bar; null leaves room for the mark without one. */
+export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20, scale, mark }: { pmf: { lo: number; p: number[] }; width?: number; height?: number; maxPts?: number; scale?: number; mark?: number | null }) {
   const [hover, setHover] = useState<{ i: number; cx: number; cy: number } | null>(null);
   const lo = Math.min(0, pmf.lo);
   const vals: number[] = [];
@@ -140,11 +141,12 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20, scale }: {
   const top = Math.max(scale ?? 0, ...vals, 1e-9);
   const w = width / vals.length;
   const last = vals.length - 1;
+  const head = mark === undefined ? 0 : 24, at = mark == null ? null : (Math.min(maxPts, Math.max(lo, mark)) - lo) * w + w / 2;
   const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");
   const ticks = [0, 2, 5, ...Array.from({ length: Math.floor(maxPts / 5) }, (_, k) => 5 * (k + 2))].filter((x) => x >= lo && x <= maxPts);
   return (
     <span style={{ display: "inline-block", position: "relative" }}>
-      <svg width={width} height={height + 14} role="img" aria-label="points distribution" onMouseLeave={() => setHover(null)}>
+      <svg width={width} height={height + 14 + head} viewBox={`0 ${-head} ${width} ${height + 14 + head}`} role="img" aria-label={mark == null ? "points distribution" : `points distribution, ${mark} points scored`} onMouseLeave={() => setHover(null)}>
         {vals.map((v, i) => {
           const x = lo + i;
           const h = (v / top) * height;
@@ -159,6 +161,12 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20, scale }: {
           );
         })}
         {hover && <line x1={hover.i * w + w / 2} x2={hover.i * w + w / 2} y1={0} y2={height} stroke="var(--text)" strokeWidth={0.75} strokeDasharray="2 2" opacity={0.5} pointerEvents="none" />}
+        {at != null && (
+          <g pointerEvents="none">
+            <line x1={at} x2={at} y1={-6} y2={height} stroke="var(--text)" strokeWidth={2} />
+            <text x={at} y={-11} textAnchor="middle" style={{ fill: "var(--text)", fontWeight: 700, fontSize: 14 }}>{mark}</text>
+          </g>
+        )}
         {ticks.map((x) => <text key={x} x={(x - lo) * w + w / 2} y={height + 12} textAnchor="middle">{x}</text>)}
       </svg>
       {hover && (

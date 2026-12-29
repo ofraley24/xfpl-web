@@ -497,12 +497,14 @@ table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
 .matches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; } .match { border-bottom: 1px solid var(--line); padding: 9px 0; }
 .mwhen { font-size: 13px; color: var(--muted); } .mwhen .playing { color: var(--accent); font-weight: 650; }
 .mside { display: grid; grid-template-columns: 124px minmax(0, 1fr) 30px 40px; gap: 10px; align-items: center; } .mside .team { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mside.fav { font-weight: 650; }
+.mside.scored { grid-template-columns: 124px minmax(0, 1fr) 30px 40px 22px; }
 .mside .n { text-align: right; font-variant-numeric: tabular-nums; } .mside .goals { font-size: 17px; line-height: 1.2; }
 .mtrack i { display: block; height: 9px; background: var(--series-1); opacity: .6; border-radius: 0 2px 2px 0; } .fav .mtrack i { opacity: 1; }
 .ovfoot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 48px; } .ovfoot > :only-child { grid-column: 1 / -1; } .ovfoot h3 { font-size: 20px; line-height: 1.2; margin: 12px 0 6px; } .ovfoot p { margin: 0 0 12px; }
 @media (max-width: 900px) { .matches, .ovfoot { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
   .trio { grid-template-columns: minmax(0, 1fr); gap: 18px; } .trio > div + div { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; }
+  .overview .pbar.two .odds { grid-column: 3; } .overview .pbar.two .val { grid-column: 4; }
   .pbar .bands { grid-row: 2; grid-column: 2 / -1; height: 16px; } .bands i { line-height: 16px; } .teambox { padding: 16px; }
 }
 /* the chip page's guide, and the posts linked from the overview */

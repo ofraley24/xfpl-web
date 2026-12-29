@@ -1,11 +1,11 @@
 // The gameweek on one page, in the same order every week and filled from the data files: nothing here is written by hand.
-// Before the deadline: the top three players' distributions, your team, the players, the matches, the track record, the posts.
-// From the deadline until the next forecast: your team, the players and the matches with what happened, then the same foot.
+// One layout before and after the deadline: the top three players' distributions, your team, the players, the matches, the
+// track record, the posts. Once a match starts, what happened is marked on the same charts, beside the forecast.
 import { useMemo, useState, type FormEvent } from "react";
 import { go, linkTo, linkToPath } from "../App";
 import { POSTS, postPath } from "../blog";
 import { fmtDate } from "../blogParse";
-import { fixtureKey, fmt, pct, useApp, useStored } from "../data";
+import { fixtureKey, fmt, pct, useApp, useStored, type Derived } from "../data";
 import { useTrack, type TrackFullGw } from "../evidence";
 import { importStale, type ImportedTeam } from "../fplTeam";
 import { fixtureDone, fixtureLive, type FplFixture, type FplLiveEl } from "../live";
@@ -19,26 +19,43 @@ import { useWidth } from "./StatsCharts";
 
 const DIFF_OWN = 10;    // a differential: owned by under 10% of managers
 const SHOW = 10;
-type View = "xp" | "haul" | "diff";
-type LiveView = "ours" | "scorers";
+type View = "xp" | "haul" | "diff" | "scorers";
+type Now = { fixtures: FplFixture[]; live: FplLiveEl[] };
 
 export default function Overview() {
   const { official } = useApp();
-  return Date.now() > new Date(official.fc.deadline_utc).getTime() ? <During /> : <Before />;
+  return Date.now() > new Date(official.fc.deadline_utc).getTime() ? <During /> : <Page now={null} passed={false} />;
 }
 
-function Before() {
-  const { d, mode } = useApp();
-  const gw = d.fc.deadline_gw;
+const During = () => <Page now={useGameweekLive()} passed />;
+
+const clock = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" });
+
+/** The line under the heading once the deadline has passed. */
+function progress(gw: number, kickoffs: string[], fx: FplFixture[]) {
+  const done = fx.filter(fixtureDone).length, playing = fx.filter(fixtureLive).length;
+  if (fx.length && done === fx.length) return `All matches played. The gameweek ${gw + 1} forecast follows once FPL confirms the scores.`;
+  if (done || playing) return `${done} of ${fx.length} matches played${playing ? `, ${playing} in play` : ""}`;
+  const first = [...kickoffs].sort()[0];
+  return first && Date.now() < new Date(first).getTime() ? `Deadline passed. First kick-off ${clock(first)}` : "Deadline passed";
+}
+
+function Page({ now, passed }: { now: Now | null; passed: boolean }) {
+  const { d: shown, official, mode } = useApp();
+  const d = passed ? official : shown, gw = d.fc.deadline_gw;
+  const [imported, setImported] = useStored<ImportedTeam | null>("fpl:import", null);
+  const scores = useMemo(() => scoresOf(now), [now]);
+  const pool = usePool(d, passed, scores);
   return (
     <div className="overview">
       <h1>Gameweek {gw}</h1>
-      <p className="when">Deadline {new Date(d.fc.deadline_utc).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</p>
+      <p className="when">{passed ? progress(gw, [...d.fixtures.values()].filter((f) => f.gw === gw).map((f) => f.kickoff), now?.fixtures ?? [])
+        : `Deadline ${new Date(d.fc.deadline_utc).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}`}</p>
       <p className="lede">Every FPL player's full range of outcomes, not just the average.</p>
-      <TopThree />
-      <YourTeam />
-      <Players />
-      <Matches />
+      <TopThree d={d} pool={pool} scores={scores} />
+      {!passed ? <YourTeam /> : imported ? <LiveSummary teamId={imported.teamId} /> : <TeamBox text="Its score and your mini-leagues, live." onImport={setImported} />}
+      <Players d={d} pool={pool} scores={scores} />
+      <Matches now={now?.fixtures} />
       <Foot />
       <Notes>
         <li>{mode === "full" ? "Expected points include the risk that a player is benched or rested." : "Expected points assume the player starts."} <a {...linkTo("paper")}>How it works</a>.</li>
@@ -48,23 +65,19 @@ function Before() {
   );
 }
 
-function During() {
-  const { official: d } = useApp();
-  const [imported, setImported] = useStored<ImportedTeam | null>("fpl:import", null);
-  const now = useGameweekLive();
-  const gw = d.fc.deadline_gw, fx = now?.fixtures ?? [];
-  const done = fx.filter(fixtureDone).length, playing = fx.filter(fixtureLive).length;
-  return (
-    <div className="overview">
-      <h1>Gameweek {gw}</h1>
-      <p className="when">{!fx.length ? "Deadline passed" : done === fx.length ? `All matches played. The gameweek ${gw + 1} forecast follows once FPL confirms the scores.`
-        : `${done} of ${fx.length} matches played${playing ? `, ${playing} in play` : ""}`}</p>
-      {imported ? <LiveSummary teamId={imported.teamId} /> : <TeamBox text="Its score and your mini-leagues, live." onImport={setImported} />}
-      {now && <PlayersNow live={now.live} fixtures={now.fixtures} />}
-      <Matches now={now?.fixtures} />
-      <Foot />
-    </div>
-  );
+/** Points so far of every player whose match has started. Empty before the first kick-off. */
+interface Score { pts: number; mins: number; playing: boolean }
+type Scores = { any: boolean; of: (p: Player, gw: number) => Score | null };
+function scoresOf(now: Now | null): Scores {
+  const fx = new Map(now?.fixtures.map((f) => [f.id, f])), el = new Map(now?.live.map((e) => [e.id, e]));
+  return {
+    any: !!now?.fixtures.some((f) => f.started),
+    of: (p, gw) => {
+      const mine = p.fixtures.flatMap((f) => (f.gw === gw && fx.get(f.fixture)?.started ? [fx.get(f.fixture)!] : []));
+      const s = el.get(p.id)?.stats;
+      return mine.length && s ? { pts: s.total_points, mins: s.minutes, playing: mine.some(fixtureLive) } : null;
+    },
+  };
 }
 
 /** For a visitor without a team: their FPL id, and the team is imported without leaving the page. */
@@ -161,32 +174,30 @@ function YourTeam() {
   );
 }
 
-function useOpponents(gw: number) {
-  const { d } = useApp();
-  return (p: Player) => p.fixtures.filter((f) => f.gw === gw).map((f) => `${d.teams.get(f.opp)?.short} (${f.home ? "H" : "A"})`).join(", ");
-}
+const opponents = (d: Derived, p: Player) => p.fixtures.filter((f) => f.gw === d.fc.deadline_gw).map((f) => `${d.teams.get(f.opp)?.short} (${f.home ? "H" : "A"})`).join(", ");
 
-/** Fit, probable starters of the gameweek with their points distribution. */
-function usePool(): { p: Player; pm: Pmf; xp: number; haul: number }[] {
-  const { d, excluded } = useApp();
+interface Row { p: Player; pm: Pmf; xp: number; haul: number; likely: boolean }
+/** The gameweek's players with their points distribution. `likely`: fit and a probable starter, or already on the pitch
+ *  (so that an injury during a match does not take a player off the page). */
+function usePool(d: Derived, passed: boolean, scores: Scores): Row[] {
+  const { excluded } = useApp();
   const gw = d.fc.deadline_gw;
   return useMemo(() => d.players.flatMap((p) => {
-    const fx = p.fixtures.filter((f) => f.gw === gw && f.pmf && !excluded.has(fixtureKey(p.id, f.fixture)));
-    if (!fx.some((f) => f.xi) || !fit(p)) return [];
+    const fx = p.fixtures.filter((f) => f.gw === gw && f.pmf && (passed || !excluded.has(fixtureKey(p.id, f.fixture))));
+    if (!fx.length) return [];
     const pm = sumAll(fx.map((f) => f.pmf!));
-    return [{ p, pm, xp: mean(pm), haul: atLeast(pm, 10) }];
-  }), [d, gw, excluded]);
+    return [{ p, pm, xp: mean(pm), haul: atLeast(pm, 10), likely: fx.some((f) => f.xi) && (fit(p) || (scores.of(p, gw)?.mins ?? 0) > 0) }];
+  }), [d, gw, excluded, passed, scores]);
 }
 
 /** The three bands every points chart on the page is coloured by. */
 const BANDS = ["4 points or fewer", "5 to 9", "10 or more"];
 const BandKey = () => <div className="legend bandkey">{BANDS.map((b, i) => <span key={b}><i style={{ background: `var(--pmf-${i})` }} />{b}</span>)}</div>;
 
-/** The whole distribution of the three highest expected points, on one scale. */
-function TopThree() {
-  const { d, openPlayer } = useApp();
-  const opp = useOpponents(d.fc.deadline_gw);
-  const top = [...usePool()].sort((a, b) => b.xp - a.xp).slice(0, 3);
+/** The whole distribution of the three highest expected points, on one scale, with the points scored marked on it. */
+function TopThree({ d, pool, scores }: { d: Derived; pool: Row[]; scores: Scores }) {
+  const { openPlayer } = useApp();
+  const top = pool.filter((r) => r.likely).sort((a, b) => b.xp - a.xp).slice(0, 3);
   if (!top.length) return null;
   // one scale and one starting score, so the three charts line up
   const scale = Math.max(...top.flatMap((r) => r.pm.p)), lo = Math.min(...top.map((r) => r.pm.lo));
@@ -194,23 +205,24 @@ function TopThree() {
     <section>
       <h2>Top three by expected points</h2>
       <div className="trio">
-        {top.map(({ p, pm, xp, haul }) => (
-          <div key={p.id}>
+        {top.map(({ p, pm, xp, haul }) => {
+          const s = scores.of(p, d.fc.deadline_gw);
+          return (<div key={p.id}>
             <h3><button className="linklike" onClick={() => openPlayer(p.id)}>{p.name}</button><StatusChip p={p} /></h3>
-            <p className="faint">{p.pos} · {opp(p)} · {fmt(p.own)}% owned</p>
-            <WidePmf pmf={{ lo, p: [...new Array(pm.lo - lo).fill(0), ...pm.p] }} scale={scale} />
-            <dl><div><dd>{fmt(xp)}</dd><dt>expected points</dt></div><div className="haul"><dd>{pct(haul)}</dd><dt>chance of 10+</dt></div></dl>
-          </div>
-        ))}
+            <p className="faint">{p.pos} · {opponents(d, p)} · {fmt(p.own)}% owned</p>
+            <WidePmf pmf={{ lo, p: [...new Array(pm.lo - lo).fill(0), ...pm.p] }} scale={scale} mark={scores.any ? s?.pts ?? null : undefined} />
+            <dl><div><dd>{fmt(xp)}</dd><dt>expected points</dt></div><div className="haul"><dd>{pct(haul)}</dd><dt>chance of 10+</dt></div>{s && <div><dd>{s.pts}</dd><dt>{s.playing ? "so far" : "scored"}</dt></div>}</dl>
+          </div>);
+        })}
       </div>
       <BandKey />
     </section>
   );
 }
 
-function WidePmf({ pmf, scale }: { pmf: Pmf; scale: number }) {
+function WidePmf({ pmf, scale, mark }: { pmf: Pmf; scale: number; mark?: number | null }) {
   const [ref, W] = useWidth();
-  return <div ref={ref} className="widepmf"><PmfBars pmf={pmf} width={W} height={W > 330 ? 100 : 124} maxPts={18} scale={scale} /></div>;
+  return <div ref={ref} className="widepmf"><PmfBars pmf={pmf} width={W} height={W > 330 ? 100 : 124} maxPts={18} scale={scale} mark={mark} /></div>;
 }
 
 /** A player's chances of a blank, a return and a haul as one bar. */
@@ -223,72 +235,40 @@ function Bands({ pm, label }: { pm: Pmf; label: boolean }) {
   );
 }
 
-function Players() {
-  const { d, openPlayer } = useApp();
-  const [view, setView] = useStored<View>("ov:players", "xp");
-  const opp = useOpponents(d.fc.deadline_gw), pool = usePool();
-  const val = (r: (typeof pool)[number]) => (view === "haul" ? r.haul : r.xp);
-  const rows = pool.filter((r) => view !== "diff" || r.p.own < DIFF_OWN).sort((a, b) => val(b) - val(a)).slice(0, SHOW);
+/** Ten players by the forecast, or by points scored once a match has started. The points column appears then too. */
+function Players({ d, pool, scores }: { d: Derived; pool: Row[]; scores: Scores }) {
+  const { openPlayer } = useApp();
+  const [stored, setView] = useStored<View>("ov:players", "xp");
+  const view = stored === "scorers" && !scores.any ? "xp" : stored;
+  const all = pool.map((r) => ({ ...r, s: scores.of(r.p, d.fc.deadline_gw) }));
+  const val = (r: Row) => (view === "haul" ? r.haul : r.xp);
+  const rows = (view === "scorers" ? all.filter((r) => (r.s?.pts ?? 0) > 0).sort((a, b) => b.s!.pts - a.s!.pts || b.xp - a.xp)
+    : all.filter((r) => r.likely && (view !== "diff" || r.p.own < DIFF_OWN)).sort((a, b) => val(b) - val(a))).slice(0, SHOW);
+  const tab = (v: View, text: string) => <button className={view === v ? "on" : ""} onClick={() => setView(v)}>{text}</button>;
+  const what = view === "haul" ? "Chance of 10 or more points" : view === "diff" ? `Expected points of players owned by under ${DIFF_OWN}%` : "Expected points";
   return (
     <section className="props">
       <h2>Players</h2>
       <div className="seg events" aria-label="Players">
-        <button className={view === "xp" ? "on" : ""} onClick={() => setView("xp")}>Expected points</button>
-        <button className={view === "haul" ? "on" : ""} onClick={() => setView("haul")}>10+ points</button>
-        <button className={view === "diff" ? "on" : ""} onClick={() => setView("diff")}>Differentials</button>
+        {tab("xp", "Expected points")}{tab("haul", "10+ points")}{tab("diff", "Differentials")}{scores.any && tab("scorers", "Top scorers")}
       </div>
-      {view !== "xp" && <p className="muted cap">{view === "haul" ? "Chance of 10 or more points" : `Expected points of players owned by under ${DIFF_OWN}%`}</p>}
+      {(scores.any || view === "haul" || view === "diff") && <p className="muted cap">{what}{scores.any && <>, then <b>points scored</b></>}</p>}
       {rows.map((r, i) => (
-        <button key={r.p.id} className="pbar" onClick={() => openPlayer(r.p.id)}>
+        <button key={r.p.id} className={`pbar${scores.any ? " two" : ""}`} onClick={() => openPlayer(r.p.id)}>
           <span className="rank">{i + 1}</span>
-          <span className="who"><PosChip pos={r.p.pos} /><b>{r.p.name}</b><StatusChip p={r.p} /><span className="faint">{opp(r.p)}</span></span>
+          <span className="who"><PosChip pos={r.p.pos} /><b>{r.p.name}</b><StatusChip p={r.p} /><span className="faint">{opponents(d, r.p)}</span></span>
           <Bands pm={r.pm} label={view !== "haul"} />
-          <b className="val">{view === "haul" ? pct(r.haul) : fmt(r.xp)}</b>
+          {scores.any ? <><span className="odds">{view === "haul" ? pct(r.haul) : fmt(r.xp)}</span><b className="val">{r.s?.pts ?? "–"}</b></>
+            : <b className="val">{view === "haul" ? pct(r.haul) : fmt(r.xp)}</b>}
         </button>
       ))}
+      {!rows.length && <p className="muted">No points scored yet.</p>}
       <a className="more" {...linkTo("planner")}>All projections</a>
     </section>
   );
 }
 
-/** Points scored against the forecast: our ten highest, or the gameweek's ten best scorers. */
-function PlayersNow({ live, fixtures }: { live: FplLiveEl[]; fixtures: FplFixture[] }) {
-  const { official: d, openPlayer } = useApp();
-  const [view, setView] = useStored<LiveView>("ov:live", "ours");
-  const gw = d.fc.deadline_gw, opp = useOpponents(gw);
-  const pool = useMemo(() => {
-    const started = new Set(fixtures.filter((f) => f.started).map((f) => f.id)), el = new Map(live.map((e) => [e.id, e]));
-    return d.players.flatMap((p) => {
-      const fx = p.fixtures.filter((f) => f.gw === gw && f.pmf);
-      if (!fx.length) return [];
-      return [{ p, xp: mean(sumAll(fx.map((f) => f.pmf!))), pts: fx.some((f) => started.has(f.fixture)) ? el.get(p.id)?.stats.total_points ?? 0 : null }];
-    });
-  }, [d, gw, live, fixtures]);
-  const rows = (view === "ours" ? [...pool].sort((a, b) => b.xp - a.xp) : pool.filter((r) => (r.pts ?? 0) > 0).sort((a, b) => b.pts! - a.pts! || b.xp - a.xp)).slice(0, SHOW);
-  const max = Math.max(1, ...rows.flatMap((r) => [r.xp, r.pts ?? 0]));
-  return (
-    <section className="props">
-      <h2>Players</h2>
-      <div className="seg events" aria-label="Players">
-        <button className={view === "ours" ? "on" : ""} onClick={() => setView("ours")}>Our top ten</button>
-        <button className={view === "scorers" ? "on" : ""} onClick={() => setView("scorers")}>Top scorers</button>
-      </div>
-      <div className="legend cap"><span><i className="dotkey" style={{ background: "var(--accent)" }} />Expected points</span><span><i className="oddskey" />Points scored</span></div>
-      {rows.map((r, i) => (
-        <button key={r.p.id} className="pbar two" onClick={() => openPlayer(r.p.id)}>
-          <span className="rank">{i + 1}</span>
-          <span className="who"><PosChip pos={r.p.pos} /><b>{r.p.name}</b><span className="faint">{opp(r.p)}</span></span>
-          <span className="track"><i style={{ width: `${(100 * r.xp) / max}%` }} />{r.pts != null && <em style={{ left: `${(100 * Math.max(0, r.pts)) / max}%` }} />}</span>
-          <b className="val">{r.pts ?? "–"}</b>
-          <span className="odds">{fmt(r.xp)}</span>
-        </button>
-      ))}
-      {!rows.length && <p className="muted">No match has kicked off yet.</p>}
-    </section>
-  );
-}
-
-/** Each match as two bars: expected goals and the chance of a clean sheet, then the goals scored once it has started. */
+/** Each match as two bars: expected goals and the chance of a clean sheet, and the goals scored once matches start. */
 function Matches({ now }: { now?: FplFixture[] }) {
   const { official: d } = useApp();
   const gw = d.fc.deadline_gw;
@@ -297,16 +277,17 @@ function Matches({ now }: { now?: FplFixture[] }) {
   const max = Math.max(1, ...ms.flatMap((m) => [m.xg_home, m.xg_away]));
   const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" });
   const Side = ({ team, xg, vs, cs, g }: { team: number; xg: number; vs: number; cs: number; g?: number }) => (
-    <div className={`mside${xg > vs ? " fav" : ""}`}>
+    <div className={`mside${xg > vs ? " fav" : ""}${any ? " scored" : ""}`}>
       <span className="team">{d.teams.get(team)?.name}</span>
       <span className="mtrack"><i style={{ width: `${(100 * xg) / max}%` }} /></span>
       <span className="n">{fmt(xg)}</span>
-      {g === undefined ? <span className="n">{pct(cs)}</span> : <b className="n goals">{g}</b>}
+      <span className="n">{pct(cs)}</span>
+      {any && <b className="n goals">{g ?? "–"}</b>}
     </div>
   );
   return (
     <section>
-      <div className="mhead"><h2>Matches</h2><span className="muted">Expected goals, then {any ? "goals scored (before kick-off, " : ""}chance of a clean sheet{any ? ")" : ""}</span></div>
+      <div className="mhead"><h2>Matches</h2><span className="muted">Expected goals, {any ? "" : "then "}chance of a clean sheet{any && <>, then <b>goals scored</b></>}</span></div>
       <div className="matches">
         {ms.map((m) => {
           const f = byId.get(m.id), on = !!f?.started;

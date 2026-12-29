@@ -256,6 +256,11 @@ export function useGameweekLive(): { fixtures: FplFixture[]; live: FplLiveEl[] }
 /** Overview: the team's score and rank in a line, and its mini-league. */
 export function LiveSummary({ teamId }: { teamId: number }) {
   const { raw, score, rank, err } = useLiveScore(teamId);
+  const gw = useApp().official.fc.deadline_gw;
+  // for about an hour after the deadline FPL is closed, or still answers with the gameweek before
+  if (raw ? raw.gw !== gw : err?.startsWith("FPL returned")) return (
+    <section className="yours"><span>Your team's gameweek {gw} score appears here once FPL has opened it.</span><button className="btn" onClick={() => go("squad")}>My squad</button></section>
+  );
   if (err && !score) return <section><p style={{ color: "var(--bad)", margin: 0 }}>{err}</p></section>;
   if (!score || !raw) return null;
   return (
