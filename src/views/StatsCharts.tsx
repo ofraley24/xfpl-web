@@ -5,13 +5,13 @@ import { Tooltip } from "../Tooltip";
 import type { Pos } from "../types";
 import { PosMarker } from "../ui";
 
-export function useWidth(): [RefObject<HTMLDivElement | null>, number] {
+export function useWidth(min = 260): [RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const read = () => setW(Math.max(260, Math.floor(el.clientWidth)));
+    const read = () => setW(Math.max(min, Math.floor(el.clientWidth)));
     read();
     const o = new ResizeObserver(read);
     o.observe(el);

@@ -221,7 +221,7 @@ function TopThree({ d, pool, scores }: { d: Derived; pool: Row[]; scores: Scores
 }
 
 function WidePmf({ pmf, scale, mark }: { pmf: Pmf; scale: number; mark?: number | null }) {
-  const [ref, W] = useWidth();
+  const [ref, W] = useWidth(120);
   return <div ref={ref} className="widepmf"><PmfBars pmf={pmf} width={W} height={W > 330 ? 100 : 124} maxPts={18} scale={scale} mark={mark} /></div>;
 }
 
