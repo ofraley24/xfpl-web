@@ -483,18 +483,27 @@ table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
 .yours { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--line-strong); border-bottom: 1px solid var(--line-strong); font-size: 16px; }
 .yours b + span { font-size: 13px !important; }
 .more { display: inline-block; margin-top: 12px; font-size: 14px; }
-.mday { color: var(--faint); font-size: 13px; margin: 16px 0 2px; }
-.match { display: grid; grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); }
-.match .mid { text-align: center; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; } .match .mid b { color: var(--text); font-size: 16px; } .match .mid small { display: block; color: var(--accent); }
-.mside { display: grid; grid-template-columns: 128px 28px minmax(0, 1fr); gap: 10px; align-items: center; } .mside.away { grid-template-columns: minmax(0, 1fr) 28px 128px; }
-.mside b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mside .n { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; } .mside .short { display: none; }
-.mside.away b { order: 3; text-align: right; } .mside.away .n { order: 2; text-align: left; } .mside.away .mtrack { order: 1; }
-.mtrack { position: relative; display: flex; height: 14px; justify-content: flex-end; } .mside.away .mtrack { justify-content: flex-start; }
-.mtrack i { display: block; background: var(--series-1); border-radius: 2px 0 0 2px; } .mside.away .mtrack i { border-radius: 0 2px 2px 0; }
-.mtrack em { position: absolute; top: -3px; bottom: -3px; width: 3px; margin: 0 -1.5px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--bg); }
+.overview h1 { font-size: clamp(38px, 5vw, 54px); line-height: 1.02; } .overview .when { color: var(--accent); font-weight: 650; margin: 8px 0 12px; } .overview .lede { margin: 0 0 28px; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; border-top: 3px double var(--line-strong); padding-top: 16px; }
+.trio > div + div { border-left: 1px solid var(--line); padding-left: 28px; }
+.trio h3 { font-size: 23px; line-height: 1.15; margin: 0; display: flex; align-items: center; gap: 8px; } .trio p { margin: 2px 0 10px; font-size: 13px; }
+.trio dl { display: flex; gap: 24px; margin: 6px 0 0; } .trio dl > div { display: flex; flex-direction: column; } .trio dd { margin: 0; font: 700 33px/1.05 var(--display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; } .trio dt { font-size: 13px; color: var(--muted); } .trio .haul dd { color: var(--accent); }
+.widepmf { overflow: hidden; } .widepmf svg { display: block; }
+.bandkey { font-size: 13px; margin: 14px 0 0; gap: 4px 18px; } .bandkey i { width: 11px; height: 11px; }
+.teambox { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; background: var(--panel-2); padding: 18px 22px; } .teambox label { flex: 1 1 300px; font-size: 16px; } .teambox small { display: block; font-size: 13px; color: var(--muted); }
+.teambox input { width: 150px; min-height: 44px; font-size: 16px; } .teambox .btn { min-height: 44px; padding: 0 18px; font-size: 15px; } .teambox p { flex-basis: 100%; margin: 0; color: var(--bad); }
+.bands { display: flex; gap: 2px; height: 20px; } .bands i { display: block; height: 100%; overflow: hidden; text-align: right; padding-right: 5px; box-sizing: border-box; font: 650 12px/20px var(--sans); color: var(--accent-ink); } .bands i:first-child { border-radius: 2px 0 0 2px; } .bands i:last-child { border-radius: 0 2px 2px 0; }
+.mhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 20px; border-bottom: 1px solid var(--line-strong); font-size: 13px; }
+.matches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 40px; } .match { border-bottom: 1px solid var(--line); padding: 9px 0; }
+.mwhen { font-size: 13px; color: var(--muted); } .mwhen .playing { color: var(--accent); font-weight: 650; }
+.mside { display: grid; grid-template-columns: 124px minmax(0, 1fr) 30px 40px; gap: 10px; align-items: center; } .mside .team { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .mside.fav { font-weight: 650; }
+.mside .n { text-align: right; font-variant-numeric: tabular-nums; } .mside .goals { font-size: 17px; line-height: 1.2; }
+.mtrack i { display: block; height: 9px; background: var(--series-1); opacity: .6; border-radius: 0 2px 2px 0; } .fav .mtrack i { opacity: 1; }
+.ovfoot { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 0 48px; } .ovfoot > :only-child { grid-column: 1 / -1; } .ovfoot h3 { font-size: 20px; line-height: 1.2; margin: 12px 0 6px; } .ovfoot p { margin: 0 0 12px; }
+@media (max-width: 900px) { .matches, .ovfoot { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 700px) {
-  .match { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); } .mside { grid-template-columns: 36px 24px minmax(0, 1fr); gap: 6px; } .mside.away { grid-template-columns: minmax(0, 1fr) 24px 36px; }
-  .mside .long { display: none; } .mside .short { display: inline; } .mside b { font-size: 13px; }
+  .trio { grid-template-columns: minmax(0, 1fr); gap: 18px; } .trio > div + div { border-left: 0; border-top: 1px solid var(--line); padding: 16px 0 0; }
+  .pbar .bands { grid-row: 2; grid-column: 2 / -1; height: 16px; } .bands i { line-height: 16px; } .teambox { padding: 16px; }
 }
 /* the chip page's guide, and the posts linked from the overview */
 .linklike { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 650; cursor: pointer; } .linklike:hover { color: var(--accent); }

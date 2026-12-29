@@ -5,6 +5,7 @@ import { ROUTE_META, SITE, type RouteMeta } from "./src/routes";
 import { fmtDate, parsePost, slugFromFile, sortPosts, type Post } from "./src/blogParse";
 import { cityOddsResponse } from "./src/cityOdds";
 import { liveSummary, type SummaryData } from "./src/staticSummary";
+import { OVERVIEW_FILE, overviewForecast } from "./src/overviewData";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -90,15 +91,19 @@ function pages(): Plugin {
       const index = bundle["index.html"];
       if (!index || index.type !== "asset") throw new Error("pages(): no index.html in the bundle");
       const base = String(index.source);
+      const small = data.forecast ? JSON.stringify(overviewForecast(data.forecast)) : null;
+      if (small) this.emitFile({ type: "asset", fileName: OVERVIEW_FILE, source: small });
+      // start loading it alongside the script on the pages that show it first (LIGHT in src/App.tsx)
+      const early = (html: string) => small ? html.replace("</head>", `  <link rel="preload" href="/${OVERVIEW_FILE}" as="fetch" crossorigin="anonymous" />\n  </head>`) : html;
       for (const r of ROUTE_META) {
-        const html = render(base, r);
+        const html = r.key === "overview" || r.key === "blog" ? early(render(base, r)) : render(base, r);
         if (r.path === "/") index.source = html;
         else this.emitFile({ type: "asset", fileName: `${r.path.slice(1)}.html`, source: html });
       }
       const blog = ROUTE_META.find((r) => r.key === "blog")!;
       for (const p of posts) {
         const r: RouteMeta = { ...blog, path: `/blog/${p.slug}`, title: `${p.title} · QuantFPL`, description: p.description, h1: p.title, summary: p.description };
-        this.emitFile({ type: "asset", fileName: `blog/${p.slug}.html`, source: render(base, r, p) });
+        this.emitFile({ type: "asset", fileName: `blog/${p.slug}.html`, source: early(render(base, r, p)) });
       }
       const today = new Date().toISOString().slice(0, 10);
       const urls = [
@@ -137,6 +142,23 @@ const ALLOWED = [
   /^\/api\/fpl\/leagues-classic\/\d{1,10}\/standings\/$/,
 ];
 
+// Local development version of the overview file that pages() writes at build time.
+function overviewFile(): Plugin {
+  return {
+    name: "xfpl-overview-file",
+    apply: "serve",
+    configureServer(server) {
+      server.middlewares.use(`/${OVERVIEW_FILE}`, (_req, res) => {
+        try {
+          const body = JSON.stringify(overviewForecast(JSON.parse(readFileSync("public/data/forecast.json", "utf8"))));
+          res.setHeader("Content-Type", "application/json");
+          res.end(body);
+        } catch { res.statusCode = 404; res.end(); }
+      });
+    },
+  };
+}
+
 // Local development version of functions/api/city-relegation.ts (same code).
 function cityOdds(): Plugin {
   return {
@@ -154,7 +176,7 @@ function cityOdds(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [dropDrafts(), react(), pages(), cityOdds()],
+  plugins: [dropDrafts(), react(), pages(), overviewFile(), cityOdds()],
   base: "/",   // absolute asset URLs: pages live at /<slug> paths
   server: {
     proxy: {

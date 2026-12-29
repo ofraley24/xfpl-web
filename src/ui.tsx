@@ -123,8 +123,9 @@ export function PlayerSearch({ onPick, filter, placeholder = "Search player…" 
   );
 }
 
-/** Interactive bar histogram of a points distribution: hover a bar for P(exactly x) and P(at least x). */
-export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20 }: { pmf: { lo: number; p: number[] }; width?: number; height?: number; maxPts?: number }) {
+/** Interactive bar histogram of a points distribution: hover a bar for P(exactly x) and P(at least x).
+ *  `scale`: the probability drawn at full height, so that several charts can share one scale. */
+export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20, scale }: { pmf: { lo: number; p: number[] }; width?: number; height?: number; maxPts?: number; scale?: number }) {
   const [hover, setHover] = useState<{ i: number; cx: number; cy: number } | null>(null);
   const lo = Math.min(0, pmf.lo);
   const vals: number[] = [];
@@ -136,7 +137,7 @@ export function PmfBars({ pmf, width = 220, height = 60, maxPts = 20 }: { pmf: {
   const tail = pmf.p.slice(Math.max(0, maxPts + 1 - pmf.lo)).reduce((s, p) => s + p, 0);
   vals[vals.length - 1] += tail;
   const atLeast = vals.map((_, i) => vals.slice(i).reduce((s, v) => s + v, 0));
-  const top = Math.max(...vals, 1e-9);
+  const top = Math.max(scale ?? 0, ...vals, 1e-9);
   const w = width / vals.length;
   const last = vals.length - 1;
   const pc = (v: number) => (v >= 0.0995 ? `${(100 * v).toFixed(0)}%` : v >= 0.001 ? `${(100 * v).toFixed(1)}%` : "<0.1%");

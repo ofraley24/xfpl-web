@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { go } from "../App";
-import { BUDGET, openGws, useApp, useStored, type Derived } from "../data";
-import { importStale, importTeam, type ImportedTeam } from "../fplTeam";
+import { openGws, useApp, useStored, type Derived } from "../data";
+import { importStale, type ImportedTeam } from "../fplTeam";
 import { squadProblems } from "../squad";
+import { useTeamImport } from "../teamImport";
 import { Notes, TabPanel, Tabs, useTab } from "../ui";
 import { BY_KEY, pathOf } from "../routes";
 import ChipGuide from "./ChipGuide";
@@ -115,30 +116,11 @@ export default function Squad({ chips }: { chips: boolean }) {
 
 /** Import an FPL team by its public id (read-only, as of the last deadline). */
 function ImportPanel({ imported, setImported, setFree, lockedGw }: { imported: ImportedTeam | null; setImported: (t: ImportedTeam | null) => void; setFree: (n: number) => void; lockedGw: number }) {
-  const { d, setSquad, setBank } = useApp();
+  const { d } = useApp();
   const [id, setId] = useState(imported ? String(imported.teamId) : "");
   const [editing, setEditing] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const run = async () => {
-    const n = Number(id.trim());
-    if (!Number.isInteger(n) || n <= 0) { setErr("A team id is a whole number, e.g. 1234567"); return; }
-    setBusy(true); setErr(null);
-    try {
-      const t = await importTeam(n, new Set(d.byId.keys()));
-      setImported(t);
-      setEditing(false);
-      if (t.free != null) setFree(t.free);
-      setSquad(t.squad);
-      // budget = what the squad costs now + the money in the bank (selling prices are private, so current prices are used)
-      const cost = t.squad.reduce((s, pid) => s + (d.byId.get(pid)?.price ?? 0), 0);
-      setBank(Math.round((cost + t.bankFpl - BUDGET) * 10) / 10);
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, err, setErr, run: load } = useTeamImport(setImported, setFree);
+  const run = async () => { if (await load(id)) setEditing(false); };
   const stale = imported && importStale(imported, lockedGw);
   const names = (ids: number[]) => ids.map((x) => d.byId.get(x)?.name ?? `#${x}`).join(", ");
   if (imported && !editing) return (

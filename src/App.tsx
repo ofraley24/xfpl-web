@@ -4,6 +4,7 @@ import { AppCtx, derive, fixtureKey, hasFullModel, useStored, withMode, type App
 import type { XpMode } from "./types";
 import type { EarlyNote, Forecast } from "./types";
 import { EarlyBar } from "./early";
+import { OVERVIEW_FILE } from "./overviewData";
 import Overview from "./views/Overview";
 import Planner from "./views/Planner";
 import Events from "./views/Events";
@@ -32,6 +33,8 @@ const NAV: { label: string; pages: [RouteKey, string][]; also?: RouteKey[] }[] =
   { label: "Deep dives", pages: [["blog", ""]] },
 ];
 export type Route = RouteKey;
+// the pages that need only the small overview file (src/overviewData.ts) to show: it loads first there, and the full forecast after it
+const LIGHT = new Set<Route>(["overview", "blog"]);
 // the pages the early forecast can be switched on for; every other page always shows the published one
 const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "chips", "compare"]);
 
@@ -99,6 +102,7 @@ function useRoute(): Route {
 
 export default function App() {
   const [d, setD] = useState<Derived | null>(null);
+  const [small, setSmall] = useState<Derived | null>(null);   // the overview file, until the full forecast is here
   const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<EarlyNote | null>(null);
   const [wantGw, setWantGw] = useStored<number>("early", 0);   // the gameweek whose early forecast was chosen: the choice ends with it
@@ -107,12 +111,12 @@ export default function App() {
   const route = useRoute();
   const want = !!note && wantGw === note.deadline_gw;
   useEffect(() => {
-    fetch("/data/forecast.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then((fc: Forecast) => setD(derive(fc)))
-      .catch((e) => setErr(String(e)));
+    const read = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))).then((fc: Forecast) => derive(fc));
+    const full = () => read("/data/forecast.json").then(setD).catch((e) => setErr(String(e)));
+    if (LIGHT.has(route)) read(`/${OVERVIEW_FILE}`).then(setSmall).catch(() => { /* the full forecast does as well */ }).finally(full);
+    else full();
     fetch("/data/early.json").then((r) => (r.ok ? r.json() : null)).then(setNote).catch(() => { /* none on offer */ });
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // the early forecast is loaded the first time it is asked for
   useEffect(() => {
     if (!note || !want || earlyD) return;
@@ -124,11 +128,12 @@ export default function App() {
       .catch(() => { if (!stop) { setEarlyErr(true); setWantGw(0); } });
     return () => { stop = true; };
   }, [note, want, earlyD, setWantGw]);
-  if (err) return <main><div className="panel">Could not load <code>data/forecast.json</code> ({err}). Run <code>npm run sync-data</code>.</div></main>;
-  if (!d) return <main><div className="muted">Loading forecast…</div></main>;
+  if (err && !(small && LIGHT.has(route))) return <main><div className="panel">Could not load <code>data/forecast.json</code> ({err}). Run <code>npm run sync-data</code>.</div></main>;
+  const now = d ?? small;
+  if (!now) return <main><div className="muted">Loading forecast…</div></main>;
   const on = want && !!earlyD && PLANNING.has(route);
   const early: EarlyOffer | null = note && { note, on: want && !!earlyD, busy: want && !earlyD, err: earlyErr, set: (x) => setWantGw(x ? note.deadline_gw : 0) };
-  return <Loaded key={on ? "early" : "live"} d={on ? earlyD! : d} official={d} early={early} route={route} />;
+  return <Loaded key={on ? "early" : "live"} d={on ? earlyD! : now} official={now} partial={!d} early={early} route={route} />;
 }
 
 function Countdown({ iso }: { iso: string }) {
@@ -140,7 +145,8 @@ function Countdown({ iso }: { iso: string }) {
   return <span className="countdown">{d > 0 ? `${d}d ` : ""}{h}h {String(m).padStart(2, "0")}m</span>;
 }
 
-function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: Derived; early: EarlyOffer | null; route: Route }) {
+/** `partial`: only the overview file is here yet. */
+function Loaded({ d: d0, official: o0, partial, early, route }: { d: Derived; official: Derived; partial: boolean; early: EarlyOffer | null; route: Route }) {
   const fullAvailable = hasFullModel(d0.fc);
   const [modeStored, setMode] = useStored<XpMode>("xpmode2", "full"); // new key: earlier visits stored the old "start" default
   const mode: XpMode = fullAvailable ? modeStored : "start";
@@ -243,6 +249,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
               ))}
             </nav>
           </>}
+          {partial && !LIGHT.has(route) ? <div className="muted">Loading forecast…</div> : <>
           {route === "overview" && <Overview />}
           {route === "planner" && <Planner />}
           {route === "events" && <Events />}
@@ -255,9 +262,11 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           {route === "testing" && <Testing />}
           {route === "record" && <TrackRecord />}
           {route === "blog" && <Blog />}
+          </>}
         </main>
       </div>
-      {open !== null && d.byId.has(open) && <PlayerDrawer id={open} onClose={() => setOpen(null)} />}
+      {open !== null && partial && <><div className="drawer-bg" onClick={() => setOpen(null)} /><aside className="drawer muted" role="status">Loading {d.byId.get(open)?.name}…</aside></>}
+      {open !== null && !partial && d.byId.has(open) && <PlayerDrawer id={open} onClose={() => setOpen(null)} />}
     </AppCtx.Provider>
   );
 }
