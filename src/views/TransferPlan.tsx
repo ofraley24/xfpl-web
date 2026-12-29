@@ -4,12 +4,11 @@ import { BUDGET, fmt, gwXp, useApp, useStored } from "../data";
 import { FPL_TRANSFERS_URL } from "../fplTeam";
 import { Pitch } from "../pitch";
 import type { SeqInput, SeqPlan } from "../sequence";
-import { bestLineup } from "../squad";
+import { bestLineup, fit } from "../squad";
 import type { Player } from "../types";
 import { FplLink } from "../ui";
 
 const POS = { GKP: 0, DEF: 1, MID: 2, FWD: 3 } as const;
-const fit = (p: Player) => p.status === "a" || (p.status === "d" && (p.chance_next ?? 0) >= 75);
 
 /** Plans in a worker; null while planning. */
 function useSequence(input: SeqInput): SeqPlan | "failed" | null {

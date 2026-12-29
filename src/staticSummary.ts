@@ -2,6 +2,7 @@
 // crawlers that don't run JavaScript see the actual numbers: the top projected players, goal chances, fixtures, the
 // predicted table and the track record. Used only by vite.config.ts (pages()); React replaces it on load.
 // Pure: the caller reads public/data/*.json and passes the parsed objects (null when a file is missing).
+import { CHIP_GUIDE, CHIP_RULES } from "./chipGuide";
 import type { RouteKey } from "./routes";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -16,7 +17,7 @@ const ukTime = (iso: string, withTime = true) => new Date(iso.replace(/T(\d\d:\d
   ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {}),
 });
 
-interface Row { name: string; team: string; pos: string; price: number; own: number; xp: number; p10: number; pg: number; pa: number; opp: string }
+interface Row { name: string; team: string; pos: string; price: number; own: number; xp: number; p10: number; pg: number; pa: number; opp: string; starter: boolean }
 
 // One row per player with a fixture in gameweek gw: unconditional xP (start, sub or not play), P(10+), P(goal), P(assist).
 function gwRows(fc: any, gw: number): Row[] {
@@ -39,6 +40,7 @@ function gwRows(fc: any, gw: number): Row[] {
     rows.push({
       name: pl.name, team: team.get(pl.team) ?? "", pos: pl.pos, price: pl.price, own: pl.own,
       xp: fx.reduce((s: number, f: any) => s + (f.full?.xp ?? f.xp), 0), p10, pg: any("g"), pa: any("a"),
+      starter: fx.some((f: any) => f.xi) && (pl.status === "a" || (pl.status === "d" && (pl.chance_next ?? 0) >= 75)),   // as fit() in squad.ts
       opp: fx.map((f: any) => `${team.get(f.opp)} (${f.home ? "H" : "A"})`).join(" and "),
     });
   }
@@ -90,6 +92,15 @@ export function liveSummary(key: RouteKey, d: SummaryData): string {
     })).sort((a: any, b: any) => b.xp - a.xp).slice(0, 10);
     out.push(`<h3>Most expected points, gameweeks ${horizon[0]}–${horizon[horizon.length - 1]}</h3>`,
       list(multi.map((m: any) => `${esc(m.pl.name)} (${esc(team.get(m.pl.team))}, ${esc(m.pl.pos)}, £${f1(m.pl.price)}m): ${f1(m.xp)} xP`)));
+  }
+
+  if (key === "chips" && rows.length) {
+    out.push(`<h2>Best Triple Captain picks by gameweek</h2>`, header(fc),
+      `<p>The expected points a Triple Captain adds: the best pick in each gameweek, and the next best.</p>`,
+      list((fc.gameweeks as number[]).map((g) => ({ g, top: gwRows(fc, g).filter((r) => r.starter).sort((a, b) => b.xp - a.xp).slice(0, 2) })).filter((x) => x.top.length)
+        .map((x) => `Gameweek ${x.g}: ${x.top.map((r) => `${esc(r.name)} v ${esc(r.opp)}, ${f1(r.xp)}`).join("; ")}`), false),
+      `<h2>When to use each chip</h2>`, `<p>${esc(CHIP_RULES)}</p>`,
+      ...CHIP_GUIDE.map((c) => `<h3>${esc(c.name)}</h3><p>${esc(c.text)}</p>`));
   }
 
   if (key === "events" && rows.length) {

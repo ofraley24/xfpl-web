@@ -224,7 +224,7 @@ export function useTab<T extends string>(ids: readonly T[], initial: () => T): [
 }
 
 /** The tab bar stays in view while the page scrolls. Arrow keys move between tabs. */
-export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly { id: T; label: ReactNode }[]; value: T; onChange: (t: T) => void; label: string }) {
+export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: readonly { id: T; label: ReactNode; href?: string }[]; value: T; onChange: (t: T) => void; label: string }) {
   const bar = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   // a tab opened from further down the page starts at its top, just under the bar
@@ -245,7 +245,11 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   };
   return (
     <div className="tabs" role="tablist" aria-label={label} ref={bar} onKeyDown={key}>
-      {tabs.map((t) => (
+      {tabs.map((t) => t.href ? (
+        // a tab with a page of its own is a real link, so it can be crawled and opened in a new tab
+        <a key={t.id} id={`tab-${t.id}`} role="tab" href={t.href} aria-selected={t.id === value} aria-controls={`tab-panel-${t.id}`} tabIndex={t.id === value ? 0 : -1}
+          className={t.id === value ? "on" : ""} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); onChange(t.id); }}>{t.label}</a>
+      ) : (
         <button key={t.id} id={`tab-${t.id}`} role="tab" aria-selected={t.id === value} aria-controls={`tab-panel-${t.id}`} tabIndex={t.id === value ? 0 : -1}
           className={t.id === value ? "on" : ""} onClick={() => onChange(t.id)}>{t.label}</button>
       ))}

@@ -496,3 +496,8 @@ table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
   .match { grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1fr); } .mside { grid-template-columns: 36px 24px minmax(0, 1fr); gap: 6px; } .mside.away { grid-template-columns: minmax(0, 1fr) 24px 36px; }
   .mside .long { display: none; } .mside .short { display: inline; } .mside b { font-size: 13px; }
 }
+/* the chip page's guide, and the posts linked from the overview */
+.linklike { border: 0; background: none; padding: 0; color: inherit; font: inherit; font-weight: 650; cursor: pointer; } .linklike:hover { color: var(--accent); }
+main > .grid > .panel:first-child h1 { margin-bottom: 8px; }
+.chip-guide { margin: 12px 0 0; } .chip-guide div { margin-bottom: 12px; } .chip-guide dt { font-weight: 650; } .chip-guide dd { margin: 2px 0 0; color: var(--muted); max-width: 68ch; }
+.dives { list-style: none; margin: 0; padding: 0; } .dives li { border-top: 1px solid var(--line); padding: 10px 0; margin: 0; }

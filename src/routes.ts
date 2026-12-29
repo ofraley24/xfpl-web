@@ -3,7 +3,7 @@
 export const SITE = "https://quantfpl.com";
 export const SITE_NAME = "QuantFPL";
 
-export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "stats" | "compare" | "table" | "paper" | "testing" | "record" | "blog";
+export type RouteKey = "overview" | "planner" | "events" | "fixtures" | "squad" | "chips" | "stats" | "compare" | "table" | "paper" | "testing" | "record" | "blog";
 
 export interface RouteMeta {
   key: RouteKey;
@@ -49,6 +49,13 @@ export const ROUTE_META: RouteMeta[] = [
     description: "Import your FPL team and plan ahead: the best sequence of transfers over the next gameweeks, whether a hit pays, your best XI each week, when to play your chips and the best Free Hit and Wildcard squads.",
     h1: "FPL transfer planner",
     summary: "Import your FPL team or build one, then plan ahead: the best sequence of transfers over the next gameweeks (and whether a hit pays), your best XI each week, when to play your chips, and the best Free Hit or Wildcard squad for your budget. Follow your live score there too.",
+  },
+  {
+    key: "chips", path: "/fpl-chip-optimiser",
+    title: "FPL chip optimiser: when to use each chip · QuantFPL",
+    description: "When to use your FPL chips: the best Triple Captain picks by gameweek, the best Free Hit and Wildcard squads, and what each chip adds to your own team.",
+    h1: "FPL chip optimiser",
+    summary: "When to use your FPL chips, from expected points: the best Triple Captain picks in each gameweek ahead, the best Free Hit and Wildcard squads for your budget, and, once you import your team, how many points each chip would add in each gameweek.",
   },
   {
     key: "stats", path: "/fpl-player-stats",
@@ -105,7 +112,7 @@ export const BY_KEY = new Map(ROUTE_META.map((r) => [r.key, r]));
 const BY_PATH = new Map(ROUTE_META.map((r) => [r.path, r]));
 
 // Old #/<key> links, including pages that were merged into another.
-const OLD_KEYS: Record<string, RouteKey> = { optimiser: "squad", elite: "squad", risk: "squad", scatter: "stats" };
+const OLD_KEYS: Record<string, RouteKey> = { optimiser: "chips", elite: "squad", risk: "squad", scatter: "stats" };
 
 export function routeFromPath(pathname: string): RouteKey {
   const p = pathname.replace(/\.html$/, "").replace(/\/+$/, "") || "/";
@@ -118,11 +125,11 @@ export function routeFromOldHash(hash: string): { key: RouteKey; sub?: string } 
   const m = /^#\/([^/]*)(?:\/(.+))?$/.exec(hash);
   if (!m) return null;
   const k = OLD_KEYS[m[1]] ?? m[1];
-  return BY_KEY.has(k as RouteKey) ? { key: k as RouteKey, sub: m[1] === "optimiser" ? "chips" : m[2] } : { key: "overview" };
+  return BY_KEY.has(k as RouteKey) ? { key: k as RouteKey, sub: m[2] } : { key: "overview" };
 }
 
-// Sections of the old single-page paper that are now on the testing page.
+// Sections with a page of their own now: parts of the old single-page paper (testing), and My squad's chips tab.
 const TESTING = new Set(["testing", "results", "ahead", "plays", "benchmark", "limits"]);
-export const movedTo = (key: RouteKey, sub: string): RouteKey | null => (key === "paper" && TESTING.has(sub) ? "testing" : null);
+export const movedTo = (key: RouteKey, sub: string): RouteKey | null => (key === "paper" && TESTING.has(sub) ? "testing" : key === "squad" && sub === "chips" ? "chips" : null);
 
 export const pathOf = (key: RouteKey) => BY_KEY.get(key)!.path;

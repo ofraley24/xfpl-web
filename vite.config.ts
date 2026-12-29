@@ -75,7 +75,9 @@ function pages(): Plugin {
         ? `<p>${esc(r.summary)}</p>\n        <ul>${posts.map((p) => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a>: ${esc(p.description)}</li>`).join("")}</ul>`
         : `<p>${esc(r.summary)}</p>`;
     const live = post ? "" : liveSummary(r.key, data);
-    const summary = `<h1>${esc(r.h1)}</h1>\n        ${body}${live ? `\n        ${live}` : ""}\n        <nav><ul>${links}</ul></nav>`;
+    const latest = !post && r.key === "overview" && posts.length
+      ? `\n        <h2>Deep dives</h2>\n        <ul>${posts.slice(0, 3).map((p) => `<li><a href="/blog/${p.slug}">${esc(p.title)}</a></li>`).join("")}</ul>` : "";
+    const summary = `<h1>${esc(r.h1)}</h1>\n        ${body}${live ? `\n        ${live}` : ""}${latest}\n        <nav><ul>${links}</ul></nav>`;
     const re = /<!--static-start-->[\s\S]*<!--static-end-->/;
     if (!re.test(html)) throw new Error("pages(): index.html has no <!--static-start--> ... <!--static-end--> block");
     return html.replace(re, `<!--static-start-->\n        ${summary}\n        <!--static-end-->`);

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ChipAnswer, ChipInput, ChipJob } from "../chips.worker";
 import { BUDGET, fmt, gwXp, useApp, useStored } from "../data";
 import { Pitch } from "../pitch";
-import { bestLineup } from "../squad";
+import { bestLineup, fit } from "../squad";
 import type { Player } from "../types";
 import { PlayerSearch } from "../ui";
 
@@ -23,8 +23,6 @@ function useSolved(input: ChipInput): { answers: Answers; failed: boolean } {
   }, [input]);
   return s.input === input ? s : { answers: {}, failed: false };   // never show the answers to an earlier question
 }
-
-const fit = (p: Player) => p.status === "a" || (p.status === "d" && (p.chance_next ?? 0) >= 75);
 
 /** `squad`: your 15, or null when there is no complete squad to compare with. */
 export default function Chips({ squad, open }: { squad: Player[] | null; open: number[] }) {

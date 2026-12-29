@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
+import { go } from "../App";
 import { BUDGET, openGws, useApp, useStored, type Derived } from "../data";
 import { importStale, importTeam, type ImportedTeam } from "../fplTeam";
 import { squadProblems } from "../squad";
 import { Notes, TabPanel, Tabs, useTab } from "../ui";
+import { BY_KEY, pathOf } from "../routes";
+import ChipGuide from "./ChipGuide";
 import Chips from "./Chips";
 import LivePanel from "./Live";
 import SquadPitch from "./SquadPitch";
@@ -11,7 +14,7 @@ import TransferPlan from "./TransferPlan";
 const TABS = [
   { id: "squad", label: "Squad & best XI" },
   { id: "transfers", label: "Transfers" },
-  { id: "chips", label: "Chips" },
+  { id: "chips", label: "Chips", href: pathOf("chips") },
   { id: "live", label: "Live" },
 ] as const;
 
@@ -19,7 +22,10 @@ const TABS = [
 const matchInPlay = (d: Derived, now = Date.now()) =>
   d.fc.fixtures.some((f) => { const ko = new Date(f.kickoff).getTime(); return ko <= now && now <= ko + 130 * 60_000; });
 
-export default function Squad() {
+type Tab = (typeof TABS)[number]["id"];
+
+/** `chips`: the chip tab, which has its own address (/fpl-chip-optimiser); the other tabs are #ids of the transfer planner. */
+export default function Squad({ chips }: { chips: boolean }) {
   const { d, official, squad: ids, bank } = useApp();
   const squad = useMemo(() => ids.map((id) => d.byId.get(id)!).filter(Boolean), [ids, d]);
   // only gameweeks that can still be changed: a locked one stays in the forecast file until the next forecast
@@ -38,7 +44,13 @@ export default function Squad() {
   }, [imported, squad, ids, d]);
 
   const matchOn = useMemo(() => matchInPlay(official), [official]);
-  const [tab, setTab] = useTab(TABS.map((t) => t.id), () => (imported && matchOn ? "live" : squad.length === 15 ? "transfers" : "squad"));
+  const [other, setOther] = useTab(["squad", "transfers", "live"] as const, () => (imported && matchOn ? "live" : squad.length === 15 ? "transfers" : "squad"));
+  const tab: Tab = chips ? "chips" : other;
+  const setTab = (t: Tab) => {
+    if (t === "chips") { if (!chips) go("chips"); return; }
+    if (chips) go("squad", `#${t}`);
+    setOther(t);
+  };
   // the live tab stays loaded once opened, so coming back to it does not fetch the whole league again
   const [liveOpened, setLiveOpened] = useState(tab === "live");
   useEffect(() => { if (tab === "live") setLiveOpened(true); }, [tab]);
@@ -48,7 +60,7 @@ export default function Squad() {
   return (
     <div className="grid">
       <div className="panel">
-        <h2>My squad</h2>
+        {chips ? <h1>{BY_KEY.get("chips")!.h1}</h1> : <h2>My squad</h2>}
         <ImportPanel imported={imported} setImported={setImported} setFree={setFree} lockedGw={open[0] - 1} />
       </div>
 
@@ -60,6 +72,7 @@ export default function Squad() {
         {tab === "transfers" && (needSquad ? <p className="note">{needSquad}</p>
           : <TransferPlan squad={squad} open={open} free={free} setFree={setFree} made={made} />)}
         {tab === "chips" && <Chips squad={needSquad ? null : squad} open={open} />}
+        {tab === "chips" && <ChipGuide open={open} />}
         {imported && liveOpened && <div hidden={tab !== "live"}><LivePanel key={imported.teamId} teamId={imported.teamId} /></div>}
         {!imported && tab === "live" && <p className="note">Import your team above to follow its live score, projected final score and mini-league.</p>}
       </TabPanel>

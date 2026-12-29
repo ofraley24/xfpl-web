@@ -21,9 +21,10 @@ import PlayerDrawer from "./views/PlayerDrawer";
 import { BY_KEY, movedTo, pathOf, routeFromOldHash, routeFromPath, type RouteKey } from "./routes";
 
 // The menu. An entry with several pages shows them as tabs; each keeps its own URL.
-const NAV: { label: string; pages: [RouteKey, string][] }[] = [
+// `also`: pages the entry covers that it does not list as tabs (the chip page is one of My squad's own tabs).
+const NAV: { label: string; pages: [RouteKey, string][]; also?: RouteKey[] }[] = [
   { label: "Overview", pages: [["overview", ""]] },
-  { label: "My squad", pages: [["squad", ""]] },
+  { label: "My squad", pages: [["squad", ""]], also: ["chips"] },
   { label: "Projections", pages: [["planner", "Points"], ["events", "Props"], ["compare", "Compare"]] },
   { label: "Fixtures", pages: [["fixtures", "Difficulty"], ["table", "Predicted table"]] },
   { label: "Stats", pages: [["stats", ""]] },
@@ -32,7 +33,7 @@ const NAV: { label: string; pages: [RouteKey, string][] }[] = [
 ];
 export type Route = RouteKey;
 // the pages the early forecast can be switched on for; every other page always shows the published one
-const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "compare"]);
+const PLANNING = new Set<Route>(["planner", "events", "fixtures", "squad", "chips", "compare"]);
 
 const NAV_EVENT = "xfpl:navigate";
 
@@ -55,13 +56,14 @@ export const onNavigate = (fn: () => void) => {
 };
 
 // Props for an in-app link: a real href (crawlable, opens in a new tab) that navigates without a reload on a plain click.
-export function linkTo(route: Route) {
+export const linkTo = (route: Route) => linkToPath(pathOf(route));
+export function linkToPath(path: string) {
   return {
-    href: pathOf(route),
+    href: path,
     onClick: (e: { preventDefault(): void; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; button: number }) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
-      go(route);
+      goPath(path);
     },
   };
 }
@@ -72,7 +74,7 @@ function useRoute(): Route {
     const old = routeFromOldHash(window.location.hash);
     if (old) window.history.replaceState(null, "", pathOf(old.key) + (old.sub ? `#${old.sub}` : ""));
     const now = movedTo(routeFromPath(window.location.pathname), window.location.hash.slice(1));
-    if (now) window.history.replaceState(null, "", pathOf(now) + window.location.hash);
+    if (now) window.history.replaceState(null, "", pathOf(now) + (now === "chips" ? "" : window.location.hash));
     return !!old || !!now;
   };
   const [r, setR] = useState<Route>(() => { fromOldHash(); return routeFromPath(window.location.pathname); });
@@ -203,7 +205,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           </div>
           <nav className="nav-group" aria-label="Sections">
             {NAV.map((s) => {
-              const on = s.pages.some(([k]) => k === route);
+              const on = s.pages.some(([k]) => k === route) || !!s.also?.includes(route);
               return <a key={s.label} className={`nav-item ${on ? "on" : ""}`} aria-current={on ? "page" : undefined} {...linkTo(s.pages[0][0])}>{s.label}</a>;
             })}
           </nav>
@@ -245,7 +247,7 @@ function Loaded({ d: d0, official: o0, early, route }: { d: Derived; official: D
           {route === "planner" && <Planner />}
           {route === "events" && <Events />}
           {route === "fixtures" && <Fixtures />}
-          {route === "squad" && <Squad />}
+          {(route === "squad" || route === "chips") && <Squad chips={route === "chips"} />}
           {route === "stats" && <Stats />}
           {route === "compare" && <Compare />}
           {route === "table" && <Table />}

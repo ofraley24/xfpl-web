@@ -1,7 +1,8 @@
 // The gameweek on one page, the same three parts before and after the deadline: your team, the players, the matches.
 // Before it, expected points and goals; from the deadline until the next forecast, the same bars with what happened.
 import { useMemo } from "react";
-import { go, linkTo } from "../App";
+import { go, linkTo, linkToPath } from "../App";
+import { POSTS, postPath } from "../blog";
 import { fixtureKey, fmt, pct, useApp, useStored } from "../data";
 import { importStale, type ImportedTeam } from "../fplTeam";
 import { fixtureDone, fixtureLive, type FplFixture, type FplLiveEl } from "../live";
@@ -31,6 +32,7 @@ function Before() {
       <YourTeam />
       <Players />
       <Matches />
+      <DeepDives />
       <Notes>
         <li>{mode === "full" ? "Expected points include the risk that a player is benched or rested." : "Expected points assume the player starts."} <a {...linkTo("paper")}>How it works</a>.</li>
         <StandinNote />
@@ -53,12 +55,22 @@ function During() {
       {imported ? <LiveSummary teamId={imported.teamId} /> : <Import text="Import your FPL team to follow its score and your mini-leagues." />}
       {now && <PlayersNow live={now.live} fixtures={now.fixtures} />}
       <Matches now={now?.fixtures} />
+      <DeepDives />
     </div>
   );
 }
 
 const Import = ({ text }: { text: string }) => (
   <section className="yours"><span>{text}</span><button className="btn" onClick={() => go("squad")}>Import team</button></section>
+);
+
+/** The newest posts, linked from the front page so that readers and search engines find them. */
+const DeepDives = () => POSTS.length === 0 ? null : (
+  <section>
+    <h2>Deep dives</h2>
+    <ul className="dives">{POSTS.slice(0, 3).map((p) => <li key={p.slug}><a {...linkToPath(postPath(p.slug))}>{p.title}</a></li>)}</ul>
+    <a className="more" {...linkTo("blog")}>All deep dives</a>
+  </section>
 );
 
 function YourTeam() {

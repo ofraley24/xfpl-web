@@ -3,6 +3,9 @@ import { BUDGET, POSITIONS, SQUAD_SHAPE, XI_MAX, XI_MIN, fixturesIn, gwXp, range
 import { mean } from "./prob";
 import type { Player, Pos } from "./types";
 
+/** Likely enough to be available to be recommended. */
+export const fit = (p: Player) => p.status === "a" || (p.status === "d" && (p.chance_next ?? 0) >= 75);
+
 export interface GwLineup {
   gw: number;
   xi: Player[];
