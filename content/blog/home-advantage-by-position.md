@@ -62,3 +62,13 @@ For mids, both parts rise with price: a cheap mid takes 5% of his team's goals, 
 The premium mids' lead is bigger than the table alone suggests. Their goals are worth 5 points v 4 for a forward, they also pick up the clean-sheet point, and their scoring rises more in relative terms at home: 0.32 to 0.42 goals a game (+33%), while premium forwards go from 0.50 to 0.58 (+16%). Bonus follows the goals too (+0.18 for premium mids v +0.03 for premium forwards).
 
 Two bands don't fit neatly. £6.6–8.0m mids fall well short of their prediction, and premium forwards a bit short of theirs. Both have wide intervals (±0.23 and ±0.40), so I wouldn't read much into either.
+
+## Is anyone a "home player"?
+
+I also checked whether some players or teams have their own home/away pattern beyond the general effect. As far as I can tell, they don't:
+
+- A player's home-minus-away points split in one half of the data doesn't predict it in the other half (correlation about 0.00). For comparison, overall points per game repeats strongly (0.75).
+- A team's home/away split in one season doesn't predict the next (−0.10).
+- Among current players with 30+ starts at each venue, the spread of home/away splits is about what luck alone would produce.
+
+So if someone has done much better at home (Haaland +1.5, Semenyo +1.5, Palmer +1.3 points per game over their PL careers) or away (Gabriel and Kulusevski about −1), I'd treat that as noise. Give them the average home bump for their position and price.
