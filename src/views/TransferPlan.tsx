@@ -8,6 +8,7 @@ import { ChipChoices, PlanLength, spanOf, type Plan, type PlanWeek } from "../pl
 import { bestLineup } from "../squad";
 import type { Player } from "../types";
 import { FplLink } from "../ui";
+import { PlayerChoices } from "./Chips";
 
 const signed = (x: number) => `${x < 0 ? "−" : "+"}${fmt(Math.abs(x))}`;
 const net = (weeks: PlanWeek[]) => weeks.reduce((s, w) => s + w.points - w.hit, 0);
@@ -20,12 +21,13 @@ export default function TransferPlan({ plan, squad, free, setFree, made, importe
   const [picked, setPicked] = useState(0);
   useEffect(() => setPicked(0), [strategy?.plan]);
 
-  const held = gws.reduce((s, g) => s + bestLineup(squad, g, excluded).points, 0);
+  const beyond = Math.max(0, made.length - free);
+  const held = gws.reduce((s, g) => s + bestLineup(squad, g, excluded).points, 0) - 4 * beyond;
   const gain = net(weeks) - held, fromChips = net(weeks) - net(plan.base);
   const moves = weeks.reduce((s, w) => s + w.in.length, 0), chips = weeks.filter((w) => w.chip);
   const shown = weeks[Math.min(picked, weeks.length - 1)];
   const span = spanOf(gws), name = (id: number) => d.byId.get(id)!.name;
-  const now = weeks[0], beyond = made.length - free;
+  const now = weeks[0];
   const apply = () => {
     // hold the Wildcard to this week, so that the plan made from the new squad still counts these moves as free
     const slot = now.chip === "wc" && plan.slots.find((s) => s.chip === "wc" && now.gw >= s.from && now.gw <= s.to);
@@ -45,13 +47,14 @@ export default function TransferPlan({ plan, squad, free, setFree, made, importe
         <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={plan.hits} onChange={(e) => plan.setHits(e.target.checked)} /><span className="muted">allow −4 hits</span></label>
       </div>
       <ChipChoices plan={plan} imported={imported} />
+      <PlayerChoices label="Choose players for a Wildcard or Free Hit" plan={plan} />
       {made.length > 0 && <p>Already changed: {made.map((m) => `${m.out.name} → ${m.in.name}`).join(", ")}.
-        {now?.chip === "wc" ? " Your Wildcard covers these." : beyond > 0 && ` That is ${beyond} beyond your free transfers (−${4 * beyond}).`}</p>}
+        {now?.chip === "wc" ? " Your Wildcard covers these." : beyond > 0 && ` That is ${beyond} beyond your free transfers: −${4 * beyond}, counted in GW${gws[0]}.`}</p>}
 
       {!weeks.length ? (plan.failed ? <p className="note">The planner could not run in this browser.</p> : <p className="muted">{strategy ? "Fitting your chips to the transfers…" : "Planning…"}</p>) : <>
         <p>{moves === 0 && !chips.length ? "No transfer is worth making: hold your squad and save the free transfers."
           : moves === 0 && chips.every((w) => w.chip === "wc") ? "Your Wildcard squad is loaded, and no further move is worth making."
-          : <><b className="num" style={{ color: "var(--accent)" }}>{signed(gain)} points</b> over {span} compared with {chips.length ? "no transfers or chips" : "no transfers"}
+          : <><b className="num" style={{ color: "var(--accent)" }}>{signed(gain)} points</b> over {span} compared with no {made.length ? "more " : ""}transfers{chips.length ? " or chips" : ""}, hits included
             {chips.length > 0 && <>, <b className="num">{signed(fromChips)}</b> of it from playing {chips.map((w) => `your ${CHIP_LABEL[w.chip!]} in GW${w.gw}`).join(", ").replace(/, ([^,]*)$/, " and $1")}</>}.</>}</p>
         <div className="tablewrap">
           <table className="t plan">
