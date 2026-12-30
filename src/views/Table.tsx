@@ -18,7 +18,7 @@ interface Metric { mae: number; rps: number | null; cov80: number | null; brier_
 interface Bin { pred: number; obs: number; n: number; lo: number; hi: number }
 interface LeagueTable {
   generated_utc: string; season: string;
-  meta: { as_of: string; as_of_ratings?: string; matches_played: number; n_sims: number; note?: string };
+  meta: { as_of: string; as_of_ratings?: string; matches_played: number; n_sims: number; note?: string; ratings?: "pi" | "mix" | null };
   teams: TeamRow[];
   /** The same simulated seasons with one team relegated by a ruling: it is put last, the teams below it move up. */
   what_if_relegated?: { id: number; teams: (Pick<TeamRow, "id" | "exp_pos" | "p_title" | "p_top4" | "p_releg" | "pos_dist">)[] } | null;
@@ -166,6 +166,8 @@ export default function Table() {
   const bt = lt.backtest;
   const cp = bt.checkpoints.reduce((a, b) => (Math.abs(b.k - rounds) < Math.abs(a.k - rounds) ? b : a));
   const k16 = bt.checkpoints.find((c) => c.k === 16) ?? cp;
+  // "mix": the points model's ratings (results, xG and betting odds), from gameweek 20 of 2026-27. Before that: results and xG alone.
+  const mix = lt.meta.ratings === "mix";
   const lo = Math.floor(Math.min(...lt.teams.map((t) => Math.min(t.p10, t.pts_now))) / 10) * 10;
   const hi = Math.ceil(Math.max(...lt.teams.map((t) => t.p90)) / 10) * 10;
   const rank = (k: "att" | "def") => {
@@ -184,8 +186,8 @@ export default function Table() {
   return (
     <div className="grid" style={{ gap: 26 }}>
       <header>
-        <p className="lede">The rest of the season played out {lt.meta.n_sims.toLocaleString("en-GB")} times from the same team ratings
-          behind the fixture ticker and every player's expected points.</p>
+        <p className="lede">The rest of the season played out {lt.meta.n_sims.toLocaleString("en-GB")} times from
+          {mix ? " the same team ratings behind the fixture ticker and every player's expected points." : " team ratings built from results and expected goals."}</p>
         <div className="byline">{lt.season} · after {lt.meta.matches_played} of 380 matches · updated {day(lt.meta.as_of)}
           {lt.meta.note ? ` · ${lt.meta.note}` : ""}</div>
       </header>
@@ -211,18 +213,29 @@ export default function Table() {
 
       <article className="article">
         <h2>How it works</h2>
-        <p>Every team has an attack rating and a defence rating, updated after each match from both expected goals (xG) and actual
-          goals, so a side that creates plenty but hasn't been finishing isn't written off. These are the same ratings behind
-          the <a {...linkTo("fixtures")}>fixture ticker</a> and every player's expected points.</p>
+        {mix ? (
+          <p>Every team has an attack rating and a defence rating. They come mostly from betting odds, for the matches already played and
+            for the coming gameweek, and the rest from expected goals (xG) and actual goals. These are the same ratings behind
+            the <a {...linkTo("fixtures")}>fixture ticker</a> and every player's expected points.</p>
+        ) : (
+          <p>Every team has an attack rating and a defence rating, updated after each match from both expected goals (xG) and actual
+            goals, so a side that creates plenty but hasn't been finishing isn't written off.</p>
+        )}
         <p>For each remaining match the two teams' ratings, plus home advantage, give each side's expected goals. A scoreline is
           drawn from those, and the whole season is played out {lt.meta.n_sims.toLocaleString("en-GB")} times. In each run every
           team's ratings are nudged by a random amount, because nobody knows exactly how good a team is, and that uncertainty matters
           more the further away May is. "Relegated" is the share of runs in which a team finishes in the bottom three.</p>
 
         <h2>Does it work?</h2>
-        <p>We replayed {bt.league_seasons} completed seasons across Europe's top leagues ({bt.test_from} onward), stopping each one
-          part-way through and predicting the final table using only the ratings as they stood at the time. Every setting was
-          chosen on earlier seasons, so none of this was tuned on the results it is scored against.</p>
+        {mix ? (
+          <p>We replayed {bt.league_seasons} completed Premier League seasons ({bt.test_from} onward), stopping each one part-way through and
+            predicting the final table using only what was known at the time. How the odds are used was chosen on seasons up to 2024-25,
+            so only 2025-26 is a fully independent test.</p>
+        ) : (
+          <p>We replayed {bt.league_seasons} completed seasons across Europe's top leagues ({bt.test_from} onward), stopping each one
+            part-way through and predicting the final table using only the ratings as they stood at the time. Every setting was
+            chosen on earlier seasons, so none of this was tuned on the results it is scored against.</p>
+        )}
         <ul>
           <li>Teams given around a {P(relBin.pred)} chance of going down with {16} games played went down {P(relBin.obs)} of the
             time ({relBin.n} teams).</li>
@@ -237,13 +250,16 @@ export default function Table() {
         <nav className="toc" aria-label="Appendix">{APPENDIX.map(([id, label], i) => <a key={id} href={`#${id}`}>A{i + 1}. {label}</a>)}</nav>
 
         <h3 id="a-ratings">{H("a-ratings")}Team ratings</h3>
-        <p>Each team <i>i</i> carries an attack rating <i>a<sub>i</sub></i> and a defence rating <i>d<sub>i</sub></i>, updated after
+        {mix && <p>Two sets of ratings are combined, with a quarter of the weight on the first and three quarters on the second (on the log
+          scale of goals). The first is updated from results and xG, as described next. The second is an attack and defence model fitted to the
+          goals implied by betting odds: closing odds for matches already played, recent ones counting most, and the odds saved before
+          the deadline for the coming gameweek.</p>}
+        <p>{mix ? "In the first set, each" : "Each"} team <i>i</i> carries an attack rating <i>a<sub>i</sub></i> and a defence rating <i>d<sub>i</sub></i>, updated after
           every match in the style of pi-ratings (Constantinou and Fenton): the ratings move in proportion to how far the match
           departed from what they predicted, measured on a blend of xG and goals. Each league has its own scoring level, and home
           advantage is learned online (including the closed-doors period of 2020-21). The update rates were fitted on matches
           before August 2019; two drift rates (league scoring level, home advantage) are re-chosen before each season using only
-          the two seasons before it. The same
-          ratings are frozen at each FPL deadline to drive the player model; see <a href="/fpl-expected-points-model#team-strength">team
+          the two seasons before it. {mix ? "The combined ratings also drive the player model; see" : "They are also one part of the player model's ratings; see"} <a href="/fpl-expected-points-model#team-strength">team
           strength</a> on the model page. The simulation uses the ratings after the most recent match with xG data
           {lt.meta.as_of_ratings ? ` (${day(lt.meta.as_of_ratings)})` : ""}.</p>
 
@@ -268,12 +284,19 @@ export default function Table() {
 
         <h3 id="a-backtest">{H("a-backtest")}Backtest design</h3>
         <ul>
-          <li><b>Data:</b> {bt.seasons_total} league-seasons, 2015-16 to 2025-26, from the {leagues}.</li>
+          <li><b>Data:</b> {bt.seasons_total} {mix ? <>Premier League seasons, {bt.test_from} to 2025-26. Other leagues are left out because the odds ratings
+            exist for the Premier League only</> : <>league-seasons, 2015-16 to 2025-26, from the {leagues}</>}.</li>
           <li><b>Checkpoints:</b> after 10, 16, 20 and 30 of 38 rounds (scaled for shorter seasons). At each, the table is predicted
             from the ratings as they stood after that round's last match and the real remaining fixtures are simulated.</li>
-          <li><b>Split:</b> <i>σ</i> and the rating parameters chosen on seasons up to 2018-19 (drift rates walk-forward, as in A1);
-            everything reported here is from the
-            {" "}{bt.league_seasons} held-out league-seasons from {bt.test_from}.</li>
+          {mix ? (
+            <li><b>Split:</b> <i>σ</i> and the results and xG ratings were set on seasons up to 2018-19 (drift rates walk-forward, as in A1), the
+              odds ratings and the weights on seasons up to 2024-25. These figures therefore include seasons used to choose the
+              settings; 2025-26 was scored once, afterwards.</li>
+          ) : (
+            <li><b>Split:</b> <i>σ</i> and the rating parameters chosen on seasons up to 2018-19 (drift rates walk-forward, as in A1);
+              everything reported here is from the
+              {" "}{bt.league_seasons} held-out league-seasons from {bt.test_from}.</li>
+          )}
           <li><b>Scores:</b> mean absolute error of final points; ranked probability score (RPS) of each team's position
             distribution; coverage of the 80% range; Brier score for finishing in the bottom three.</li>
           <li><b>Benchmarks:</b> extrapolating points per game so far; and the same simulation driven by each remaining match's
@@ -301,19 +324,21 @@ export default function Table() {
               { key: "top4", label: "Top 4", data: bt.reliability_k16.p_top4, color: "var(--series-1)" },
               { key: "title", label: "Title", data: bt.reliability_k16.p_title, color: "var(--series-3)" },
             ]} />
-          <figcaption><b>Reliability after 16 rounds, held-out seasons.</b> Teams grouped by predicted probability; each dot is the
+          <figcaption><b>Reliability after 16 rounds{mix ? "" : ", held-out seasons"}.</b> Teams grouped by predicted probability; each dot is the
             share for which it happened, with a 95% interval. Dots on the dashed line are perfectly calibrated. {bt.n_teams_k16} team-seasons.</figcaption>
         </figure>
 
         <h3 id="a-limits">{H("a-limits")}Limitations</h3>
         <ul>
-          <li>The ratings only know results and xG. Transfers, injuries, managerial changes and fixture congestion reach them only
-            through later matches.</li>
+          {mix ? <li>Transfers, injuries, managerial changes and fixture congestion reach the ratings only through the odds and results of matches played
+            and the coming gameweek's odds.</li>
+            : <li>The ratings only know results and xG. Transfers, injuries, managerial changes and fixture congestion reach them only
+              through later matches.</li>}
           <li>Ratings update when a match's xG arrives, so results from the latest gameweek can be in the table before they are in the
             ratings{lt.meta.note ? ` (here: ${lt.meta.note})` : ""}.</li>
           <li>Rating uncertainty is a single <i>σ</i> for every team and every point in the season, chosen on past seasons.</li>
           <li>Points deductions and other off-pitch decisions are not modelled in the main table{wiTeam ? `; the second table assumes ${wiTeam.name} go down and says nothing about how likely that is` : ""}.</li>
-          <li>Closing odds remain better at every checkpoint: the market sees team news and information the ratings do not.</li>
+          <li>Closing odds remain better at every checkpoint: on the day, the market knows more about each match than the ratings do.</li>
         </ul>
       </article>
     </div>

@@ -249,7 +249,7 @@ function Versions() {
       <table className="plain"><tbody>{VERSIONS.map((x) => (
         <tr key={x.v}><td style={{ whiteSpace: "nowrap" }}><b>Version {x.v}</b>{x.v === now && <div style={{ color: "var(--accent)", fontSize: 12.5 }}>current</div>}</td><td style={{ whiteSpace: "nowrap" }}>{x.gws}</td><td>{x.what}</td></tr>
       ))}</tbody></table>
-      <p className="muted" style={{ fontSize: 13.5, marginTop: 8 }}>Gameweeks of 2026-27. The first version 2 forecast after each gameweek is a draft: the coming match's odds, cup line-ups and learned injury flags come in about a day before the deadline.</p>
+      <p className="muted" style={{ fontSize: 13.5, marginTop: 8 }}>Gameweeks of 2026-27. The first version 2 forecast after each gameweek is a draft: the coming match's odds, cup line-ups and learned injury flags come in about a day before the deadline. From GW19, injury news and return dates also shape later gameweeks from that point, so players' totals can move.</p>
     </section>
   );
 }

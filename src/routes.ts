@@ -74,9 +74,9 @@ export const ROUTE_META: RouteMeta[] = [
   {
     key: "table", path: "/premier-league-predicted-table",
     title: "Premier League predicted table: title, top four and relegation chances · QuantFPL",
-    description: "The Premier League season simulated 10,000 times from xG-based team ratings: expected final points, title, top-four and relegation chances, backtested on 41 seasons.",
+    description: "The Premier League season simulated 10,000 times from team attack and defence ratings: expected final points, title, top-four and relegation chances, backtested on past seasons.",
     h1: "Predicted Premier League table",
-    summary: "The rest of the Premier League season played out 10,000 times from the model's attack and defence ratings: expected final points, an 80% range, and the chance of winning the title, finishing in the top four or going down. Backtested on 41 held-out seasons across Europe's top leagues.",
+    summary: "The rest of the Premier League season played out 10,000 times from the model's attack and defence ratings: expected final points, an 80% range, and the chance of winning the title, finishing in the top four or going down. Backtested on past seasons.",
   },
   {
     key: "paper", path: "/fpl-expected-points-model",
