@@ -1,6 +1,7 @@
 import solver from "javascript-lp-solver";
 import { BUDGET, POSITIONS, SQUAD_SHAPE, XI_MAX, XI_MIN, fixturesIn, gwXp, rangeXp } from "./data";
 import { mean } from "./prob";
+import type { Chip } from "./chips";
 import type { Player, Pos } from "./types";
 
 /** Likely enough to be available to be recommended. */
@@ -34,6 +35,12 @@ export function bestLineup(squad: Player[], gw: number, excluded: Set<string>, b
   const captain = xi.reduce<Player | null>((c, p) => (!c || val(p) > val(c) ? p : c), null);
   const points = xi.reduce((s, p) => s + val(p), 0) + (captain ? val(captain) : 0);
   return { gw, xi, bench, captain, points };
+}
+
+/** A line-up's expected points with a chip: the captain once more (Triple Captain) or the bench too (Bench Boost). */
+export function chipPoints(l: GwLineup, excluded: Set<string>, chip: Chip | null): number {
+  if (chip === "tc") return l.points + (l.captain ? gwXp(l.captain, l.gw, excluded) : 0);
+  return chip === "bb" ? l.points + l.bench.reduce((s, p) => s + gwXp(p, l.gw, excluded), 0) : l.points;
 }
 
 export function squadProblems(squad: Player[], bank: number): string[] {

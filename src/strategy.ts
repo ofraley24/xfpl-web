@@ -1,0 +1,179 @@
+// The transfer plan and the chips as one plan. For each chip you have and want played, every allowed gameweek is priced on the
+// plan it would join (the transfers alone, or the plan that follows a Wildcard); the most promising timetables are then
+// planned in full by sequence.ts, transfers and all, and the best one wins. Runs in strategy.worker.ts.
+import { playable, type Chip, type Slot, type Want } from "./chips";
+import { planSequence, weekValue, type SeqInput, type SeqPlan, type SeqPlayer } from "./sequence";
+import { optimise } from "./squad";
+import type { Player, Pos } from "./types";
+
+export interface StrategyPlayer extends SeqPlayer { xi: boolean[] }   // a probable starter in each week
+export interface StrategyInput extends Omit<SeqInput, "players" | "chips" | "freeHit" | "wildcard"> {
+  players: StrategyPlayer[];
+  gws: number[];
+  slots: { slot: Slot; want: Want }[];
+  lastFh: number | null;
+  hitMade: number;      // points already spent on moves made beyond the free transfers: a Wildcard now gives them back
+  locked: number[];     // Wildcard and Free Hit squads must have these players, and never those
+  banned: number[];
+}
+export type Gains = Partial<Record<Chip, (number | null)[]>>;   // what each chip adds, played alone, by week; null: not allowed or no squad
+export interface Strategy {
+  base: SeqPlan;           // the transfers alone
+  plan: SeqPlan | null;    // with the chips; null while it is worked out
+  gains: Gains;            // filled in as they are worked out
+  done: boolean;
+}
+
+const POS: Pos[] = ["GKP", "DEF", "MID", "FWD"], SHAPE = [2, 5, 5, 3];
+const TRY = 5;   // timetables planned in full
+
+/** The best 15 for the money over some weeks: exact for one XI and captain kept throughout, or null when none fits. */
+export function buildSquad(players: SeqPlayer[], weeks: number[], budget: number, benchWeight: number, locked: number[], banned: number[], pool: (p: SeqPlayer) => boolean): number[] | null {
+  const keep = new Set(locked);
+  const list = players.filter((p) => keep.has(p.id) || pool(p)).map((p) => ({ id: p.id, pos: POS[p.pos], team: p.team, price: p.price / 10,
+    fixtures: [{ gw: 1, fixture: 0, xp: weeks.reduce((s, w) => s + p.ev[w], 0) }] })) as unknown as Player[];
+  const r = optimise({ players: list, from: 1, to: 1, excluded: new Set(), budget: budget / 10, locked: keep, banned: new Set(banned), benchWeight, captain: true });
+  return r && r.squad.map((p) => p.id);
+}
+
+/** A Wildcard squad for some weeks: buildSquad's answer, then one or two players changed at a time for as long as the best XI
+ *  and captain picked afresh each week (and any other chips in those weeks) make that pay. */
+export function wildcardSquad(players: SeqPlayer[], weeks: number[], budget: number, benchWeight: number, locked: number[], banned: number[], chips: (Chip | null)[] = []): number[] | null {
+  const ids = buildSquad(players, weeks, budget, benchWeight, locked, banned, (p) => p.buy);
+  if (!ids) return null;
+  const ev = players.map((p) => p.ev), idx = new Map(players.map((p, i) => [p.id, i]));
+  const fixed = new Set(locked.map((id) => idx.get(id))), no = new Set(banned);
+  const value = (sq: number[]) => { let s = 0; for (const w of weeks) s += weekValue(sq, ev, w, benchWeight, chips[w]); return s; };
+  const sum = players.map((p) => weeks.reduce((s, w) => s + p.ev[w], 0));
+  const cand = SHAPE.map((_, pos) => {
+    const all = players.map((_, i) => i).filter((i) => players[i].pos === pos && players[i].buy && !no.has(players[i].id));
+    const by = (f: (i: number) => number, n: number) => [...all].sort((a, b) => f(b) - f(a)).slice(0, n);
+    return [...new Set([...by((i) => sum[i], 12), ...by((i) => sum[i] / players[i].price, 6), ...by((i) => -players[i].price + sum[i] / 1000, 2)])];
+  });
+  let sq = ids.map((id) => idx.get(id)!).sort((a, b) => players[a].pos - players[b].pos), best = value(sq);
+  const legal = (s: number[]) => {
+    let cost = 0;
+    for (const i of s) cost += players[i].price;
+    if (cost > budget || new Set(s).size < 15) return false;
+    const clubs = new Map<number, number>();
+    for (const i of s) { const n = (clubs.get(players[i].team) ?? 0) + 1; if (n > 3) return false; clubs.set(players[i].team, n); }
+    return true;
+  };
+  for (let round = 0; round < 12; round++) {
+    let found: number[] | null = null;
+    const test = (s: number[]) => { const v = value(s); if (v > best + 1e-6 && legal(s)) { best = v; found = s; } };
+    for (let i = 0; i < 15; i++) {
+      if (fixed.has(sq[i])) continue;
+      for (const a of cand[players[sq[i]].pos]) {
+        const one = sq.slice(); one[i] = a;
+        test(one);
+        for (let j = i + 1; j < 15; j++) if (!fixed.has(sq[j])) for (const b of cand[players[sq[j]].pos]) {
+          if (players[a].price + players[b].price > budget) continue;
+          const two = one.slice(); two[j] = b;
+          test(two);
+        }
+      }
+    }
+    if (!found) break;
+    sq = found;
+  }
+  return sq.map((i) => players[i].id);
+}
+
+export function planStrategy(o: StrategyInput, tell: (s: Strategy) => void): Strategy {
+  const W = o.gws.length, weeks = o.gws.map((_, w) => w), bw = o.benchWeight;
+  const ev = o.players.map((p) => p.ev), idx = new Map(o.players.map((p, i) => [p.id, i]));
+  const budget = o.bank + o.squad.reduce((s, id) => s + o.players[idx.get(id)!].price, 0);
+  const at = (ids: number[]) => ids.map((id) => idx.get(id)!).sort((a, b) => o.players[a].pos - o.players[b].pos);
+  const have = o.slots.filter((s) => s.want !== "used");
+  const allowed = (chip: Chip, w: number) => have.some(({ slot }) => slot.chip === chip && playable(slot, o.gws[w], o.lastFh));
+
+  const fhSquads = new Map<number, number[] | null>(), wcSquads = new Map<string, number[] | null>();
+  const freeHit = (w: number) => {
+    if (!fhSquads.has(w)) fhSquads.set(w, buildSquad(o.players, [w], budget, 0.02, o.locked, o.banned, (p) => p.buy && (p as StrategyPlayer).xi[w]));
+    return fhSquads.get(w)!;
+  };
+  const wildcard = (w: number, chips: (Chip | null)[]) => {
+    const kept: number[] = [];
+    for (let i = w; i < W && (i === w || chips[i] !== "wc"); i++) if (chips[i] !== "fh") kept.push(i);
+    const key = kept.map((i) => `${i}${chips[i] === "wc" ? "" : chips[i] ?? ""}`).join();
+    if (!wcSquads.has(key)) wcSquads.set(key, wildcardSquad(o.players, kept, budget, bw, o.locked, o.banned, chips));
+    return wcSquads.get(key)!;
+  };
+  /** The transfers planned around a timetable of chips, or null when a Free Hit or Wildcard squad cannot be built. */
+  const planned = new Map<string, SeqPlan | null>();
+  const withChips = (chips: (Chip | null)[]): SeqPlan | null => {
+    const key = chips.join();
+    if (!planned.has(key)) {
+      const fh = chips.map((c, w) => (c === "fh" ? freeHit(w) : null)), wc = chips.map((c, w) => (c === "wc" ? wildcard(w, chips) : null));
+      planned.set(key, chips.some((c, w) => (c === "fh" && !fh[w]) || (c === "wc" && !wc[w])) ? null
+        : planSequence({ ...o, chips, freeHit: fh, wildcard: wc.map((s) => (s ? [s] : [])) }));
+    }
+    return planned.get(key)!;
+  };
+  const none = (): (Chip | null)[] => weeks.map(() => null);
+  const alone = (chip: Chip, w: number) => { const c = none(); c[w] = chip; return c; };
+  /** A timetable's worth: what the plan scores, and the hits a Wildcard now would give back. */
+  const worth = (p: SeqPlan) => p.objective + (p.weeks[0].chip === "wc" ? o.hitMade : 0);
+
+  const base = withChips(none())!;
+  const out: Strategy = { base, plan: null, gains: {}, done: false };
+  const wanted = have.filter((s) => s.want !== "save");
+  if (!wanted.length) out.plan = base;
+  tell({ ...out });
+
+  /** What a chip adds in a week of a plan, that plan's transfers left as they are (a Wildcard: planned in full). */
+  const quick = (chip: Chip, w: number, on: SeqPlan): number | null => {
+    if (chip === "wc") { const p = withChips(alone("wc", w)); return p && worth(p) - base.objective; }
+    const wk = on.weeks[w], sq = at(wk.squad), plain = weekValue(sq, ev, w, bw);
+    if (chip !== "fh") return weekValue(sq, ev, w, bw, chip) - plain;
+    const f = freeHit(w);
+    return f && weekValue(at(f), ev, w, bw) - plain;
+  };
+
+  if (wanted.length) {
+    // every timetable: one chip a week, each in its own set's gameweeks, no Free Hit the week after another
+    const tables: (Chip | null)[][] = [];
+    const fill = (k: number, chips: (Chip | null)[], must: boolean) => {
+      if (k === wanted.length) { if (must) tables.push(chips); return; }
+      const { slot, want } = wanted[k];
+      if (typeof want !== "number") fill(k + 1, chips, must);   // left out: when another chip is worth more in the only week it has
+      let placed = false;
+      for (const w of weeks) {
+        if (chips[w] || !playable(slot, o.gws[w], o.lastFh) || (typeof want === "number" && o.gws[w] !== want)) continue;
+        if (slot.chip === "fh" && (chips[w - 1] === "fh" || chips[w + 1] === "fh")) continue;
+        placed = true;
+        const c = chips.slice(); c[w] = slot.chip;
+        fill(k + 1, c, must);
+      }
+      if (typeof want === "number" && !placed) fill(k + 1, chips, must);
+    };
+    fill(0, none(), true);
+    let short = tables;
+    if (tables.length > TRY) {
+      const memo = new Map<string, number>();
+      const guess = (chips: (Chip | null)[]) => {
+        let s = 0, on = base, from = "";
+        for (const w of weeks) {
+          const c = chips[w];
+          if (!c) continue;
+          const key = `${c}${w}${from}`;
+          if (!memo.has(key)) memo.set(key, quick(c, w, on) ?? -Infinity);
+          s += memo.get(key)!;
+          if (c === "wc" && s > -Infinity) { on = withChips(alone("wc", w))!; from = `wc${w}`; }
+        }
+        return s;
+      };
+      short = tables.map((t) => ({ t, v: guess(t) })).sort((a, b) => b.v - a.v).slice(0, TRY).map((x) => x.t);
+    }
+    out.plan = short.map(withChips).filter((p): p is SeqPlan => !!p).reduce((a, b) => (worth(b) > worth(a) + 1e-9 ? b : a), short.length === 1 ? withChips(short[0]) ?? base : base);
+    tell({ ...out });
+  }
+  for (const chip of ["tc", "bb", "fh", "wc"] as const) if (weeks.some((w) => allowed(chip, w))) {
+    out.gains = { ...out.gains, [chip]: weeks.map((w) => (allowed(chip, w) ? quick(chip, w, base) : null)) };
+    tell({ ...out });
+  }
+  out.done = true;
+  tell({ ...out });
+  return out;
+}

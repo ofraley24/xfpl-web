@@ -3,6 +3,9 @@
 // roll over (at most 5). A beam search over (squad, bank, free transfers), one gameweek at a time: a state is ranked by the
 // points so far plus what its squad would score if held to the end. Not exact, but checked against an exact integer
 // program (scripts/check-sequence.mjs and check-sequence.py). Plain numbers only, so it runs in a worker and in Node.
+// Chips may be fixed to weeks (`chips`); strategy.ts chooses them. The transfers then allow for each chip: a squad is not
+// judged on a week a Free Hit replaces it, nor on the weeks after a Wildcard, and a Bench Boost week counts the whole bench.
+import type { Chip } from "./chips";
 
 export const HIT = 4, MAX_FREE = 5;
 
@@ -24,6 +27,10 @@ export interface SeqInput {
   benchWeight: number;  // a bench player's points count this much
   freeValue: number;    // what a free transfer still unused at the end is worth, in points
   beam?: number;
+  chips?: (Chip | null)[];        // the chip played in each week
+  freeHit?: (number[] | null)[];  // the Free Hit squad for each week that plays one
+  wildcard?: number[][][];        // candidate squads for each week that plays a Wildcard
+  freeIfWildcard?: number;        // free transfers when the first week plays a Wildcard (moves already made then cost none)
 }
 
 export interface SeqWeek {
@@ -33,6 +40,8 @@ export interface SeqWeek {
   free: number;         // free transfers before this week's moves
   hit: number;          // points deducted
   bank: number;
+  chip: Chip | null;
+  freeHit: number[] | null;   // the squad that plays instead of `squad` in a Free Hit week
 }
 
 export interface SeqPlan { weeks: SeqWeek[]; objective: number }
@@ -51,8 +60,8 @@ function desc(a: number[]) {
   }
 }
 
-/** Best XI + captain + weighted bench for one week. */
-export function weekValue(sq: number[], ev: number[][], w: number, benchWeight: number): number {
+/** Best XI + captain + weighted bench for one week; the whole bench with a Bench Boost, the captain once more with a Triple Captain. */
+export function weekValue(sq: number[], ev: number[][], w: number, benchWeight: number, chip: Chip | null = null): number {
   const g1 = ev[sq[0]][w], g2 = ev[sq[1]][w];
   for (let i = 0; i < 5; i++) { d5[i] = ev[sq[2 + i]][w]; m5[i] = ev[sq[7 + i]][w]; }
   for (let i = 0; i < 3; i++) f3[i] = ev[sq[12 + i]][w];
@@ -66,7 +75,7 @@ export function weekValue(sq: number[], ev: number[][], w: number, benchWeight: 
     const a = i > 2 ? d5[i] : Infinity, b = j > 1 ? m5[j] : Infinity, c = k > 0 ? f3[k] : Infinity;
     if (a <= b && a <= c) { bench += a; i--; } else if (b <= c) { bench += b; j--; } else { bench += c; k--; }
   }
-  return all - bench + Math.max(g1, g2, d5[0], m5[0], f3[0]) + benchWeight * bench;
+  return all - bench + Math.max(g1, g2, d5[0], m5[0], f3[0]) * (chip === "tc" ? 2 : 1) + (chip === "bb" ? 1 : benchWeight) * bench;
 }
 
 /** The k best items, best first, without sorting the rest. */
@@ -87,33 +96,48 @@ export function planSequence(o: SeqInput): SeqPlan {
   const ps = o.players, W = ps[0].ev.length, ev = ps.map((p) => p.ev);
   const B = o.beam ?? (W > 5 ? 20 : 40);
   const idx = new Map(ps.map((p, i) => [p.id, i]));
-  const start = o.squad.map((id) => idx.get(id)!).sort((a, b) => ps[a].pos - ps[b].pos || a - b);
-  const hold = (sq: number[], from: number) => { let s = 0; for (let w = from; w < W; w++) s += weekValue(sq, ev, w, o.benchWeight); return s; };
+  const sorted = (ids: number[]) => ids.map((id) => idx.get(id)!).sort((a, b) => ps[a].pos - ps[b].pos || a - b);
+  const chips = Array.from({ length: W }, (_, w) => o.chips?.[w] ?? null);
+  // the weeks a squad held from week `from` plays in: up to the next Wildcard, without the Free Hits
+  const plays = chips.map((_, from) => { const out: number[] = []; for (let w = from; w < W && (w === from || chips[w] !== "wc"); w++) if (chips[w] !== "fh") out.push(w); return out; });
+  const start = sorted(o.squad);
+  const hold = (sq: number[], from: number) => { let s = 0; for (const w of plays[from]) s += weekValue(sq, ev, w, o.benchWeight, chips[w]); return s; };
 
   // a squad's id: the sum of its players' random tags (whole numbers, so the sum does not depend on the order of the moves)
   let seed = 1;
   const rnd = () => (seed = (seed * 48271) % 2147483647);
   const tag = ps.map(() => (rnd() % 4194304) * 67108864 + (rnd() % 67108864));
-  let states: State[] = [{ sq: start, id: start.reduce((s, i) => s + tag[i], 0), bank: o.bank, free: Math.min(o.free, MAX_FREE), acc: 0, score: 0, prev: null, week: null }];
+  let states: State[] = [{ sq: start, id: start.reduce((s, i) => s + tag[i], 0), bank: o.bank, free: Math.min(chips[0] === "wc" ? o.freeIfWildcard ?? o.free : o.free, MAX_FREE), acc: 0, score: 0, prev: null, week: null }];
   for (let w = 0; w < W; w++) {
     // buys by position, best first over the weeks left, and best first for this week and the next alone
-    const left = ps.map((p) => { let s = 0; for (let i = w; i < W; i++) s += p.ev[i]; return s; });
-    const now = ps.map((p) => p.ev[w] + (p.ev[w + 1] ?? 0));
+    const left = ps.map((p) => { let s = 0; for (const i of plays[w]) s += p.ev[i]; return s; });
+    const now = ps.map((p) => p.ev[w] + (plays[w].includes(w + 1) ? p.ev[w + 1] : 0));
     const rank = (v: number[]) => [0, 1, 2, 3].map((pos) => ps.map((_, i) => i).filter((i) => ps[i].pos === pos && ps[i].buy && v[i] > 0).sort((a, b) => v[b] - v[a]));
     const byLeft = rank(left), byNow = rank(now);
 
     const next = [new Map<number, State>()];   // by free transfers, then squad
     const finish = (st: State, sq: number[], id: number, bank: number, out: number[], inn: number[], heldFrom: number) => {
-      const n = out.length, hit = HIT * Math.max(0, n - st.free), free = Math.min(MAX_FREE, Math.max(0, st.free - n) + 1);
-      const wk = weekValue(sq, ev, w, o.benchWeight);
-      const acc = st.acc + wk - hit, score = acc + (heldFrom - wk) + o.freeValue * free;
+      // a Wildcard or Free Hit costs no points and leaves the free transfers as they were
+      const kept = chips[w] === "wc" || chips[w] === "fh";
+      const n = out.length, hit = kept ? 0 : HIT * Math.max(0, n - st.free), free = kept ? st.free : Math.min(MAX_FREE, Math.max(0, st.free - n) + 1);
+      const fh = chips[w] === "fh" ? sorted(o.freeHit![w]!) : null;
+      const wk = weekValue(fh ?? sq, ev, w, o.benchWeight, chips[w]);
+      const acc = st.acc + wk - hit, score = acc + (fh ? heldFrom : heldFrom - wk) + o.freeValue * free;
       const seen = (next[free] ??= new Map()), old = seen.get(id);
       if (old && old.score >= score) return;
       seen.set(id, { sq, id, bank, free, acc, score, prev: st,
-        week: { out: out.map((i) => ps[i].id), in: inn.map((i) => ps[i].id), squad: sq.map((i) => ps[i].id), free: st.free, hit, bank } });
+        week: { out: out.map((i) => ps[i].id), in: inn.map((i) => ps[i].id), squad: sq.map((i) => ps[i].id), free: st.free, hit, bank, chip: chips[w], freeHit: fh && fh.map((i) => ps[i].id) } });
     };
 
-    for (const [r, st] of states.entries()) {
+    if (chips[w] === "wc") {   // any squad the money buys: prices are the same bought or sold, so every state can afford the same ones
+      for (const ids of o.wildcard![w]) {
+        const sq = sorted(ids), id = sq.reduce((s, i) => s + tag[i], 0), cost = sq.reduce((s, i) => s + ps[i].price, 0), held = hold(sq, w);
+        for (const st of states) finish(st, sq, id, st.bank + st.sq.reduce((s, i) => s + ps[i].price, 0) - cost,
+          st.sq.filter((i) => !sq.includes(i)), sq.filter((i) => !st.sq.includes(i)), held);
+      }
+    } else if (chips[w] === "fh") {
+      for (const st of states) finish(st, st.sq, st.id, st.bank, [], [], hold(st.sq, w));
+    } else for (const [r, st] of states.entries()) {
       const wide = r < WIDE ? LEVEL : NARROW;   // search widely from the most promising states only
       finish(st, st.sq, st.id, st.bank, [], [], hold(st.sq, w));
       let level: { sq: number[]; id: number; bank: number; out: number[]; inn: number[]; v: number }[] = [{ sq: st.sq, id: st.id, bank: st.bank, out: [], inn: [], v: 0 }];

@@ -1,22 +1,16 @@
-// Solves the Free Hit and Wildcard squads (integer programs, squad.ts) off the page's own thread, one answer at a time.
-import { optimise } from "./squad";
-import type { Player } from "./types";
+// Solves the Free Hit and Wildcard squads of the chip page off the page's own thread, one answer at a time.
+import { buildSquad, wildcardSquad, type StrategyPlayer } from "./strategy";
 
-export interface ChipJob {
-  key: string;
-  gws: number[];
-  pool: number[];       // ids that may be picked
-  benchWeight: number;
-}
-export interface ChipInput { players: Player[]; excluded: string[]; budget: number; locked: number[]; banned: number[]; jobs: ChipJob[] }
+export interface ChipJob { key: string; weeks: number[]; freeHit: boolean }   // weeks: positions in the players' `ev`
+export interface ChipInput { players: StrategyPlayer[]; budget: number; locked: number[]; banned: number[]; jobs: ChipJob[] }   // `buy`: fit
 export interface ChipAnswer { key: string; squad: number[] | null }
 
 self.onmessage = (e: MessageEvent<ChipInput>) => {
   const o = e.data;
   for (const j of o.jobs) {
-    const pool = new Set(j.pool);
-    const r = optimise({ players: o.players.filter((p) => pool.has(p.id)), from: j.gws[0], to: j.gws[j.gws.length - 1], excluded: new Set(o.excluded),
-      budget: o.budget, locked: new Set(o.locked), banned: new Set(o.banned), benchWeight: j.benchWeight, captain: true });
-    (self as unknown as Worker).postMessage({ key: j.key, squad: r && r.squad.map((p) => p.id) } satisfies ChipAnswer);
+    const players = o.players.map((p) => ({ ...p, buy: p.buy && j.weeks.some((w) => p.xi[w]) }));
+    const squad = j.freeHit ? buildSquad(players, j.weeks, o.budget, 0.02, o.locked, o.banned, (p) => p.buy)
+      : wildcardSquad(players, j.weeks, o.budget, 0.1, o.locked, o.banned);
+    (self as unknown as Worker).postMessage({ key: j.key, squad } satisfies ChipAnswer);
   }
 };

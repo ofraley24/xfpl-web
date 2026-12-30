@@ -2,14 +2,20 @@
 import { useMemo, useState } from "react";
 import { BUDGET, fmt, gwXp, POSITIONS, SQUAD_SHAPE, useApp, useStored } from "../data";
 import { Pitch } from "../pitch";
-import { bestLineup, lineupWithBench, squadProblems, swapBench } from "../squad";
+import type { Plan } from "../plan";
+import { bestLineup, chipPoints, lineupWithBench, squadProblems, swapBench } from "../squad";
 import type { Player, Pos } from "../types";
 import { PlayerName, StatusChip, TeamShort } from "../ui";
+import { newIn, weekCaption } from "./TransferPlan";
 
-export default function SquadPitch({ squad, open }: { squad: Player[]; open: number[] }) {
+export default function SquadPitch({ squad: owned, open, plan }: { squad: Player[]; open: number[]; plan: Plan }) {
   const { excluded, bank, setSquad, openPlayer } = useApp();
   const [gwStored, setGw] = useState(open[0]);
   const gw = open.includes(gwStored) ? gwStored : open[0];
+  // the squad after the planned transfers and chips, or the one you have now
+  const [planned, setPlanned] = useStored<boolean>("squad:planned", true);
+  const week = planned ? plan.at(gw) : null, squad = week?.played ?? owned;
+  const same = squad.length === owned.length && squad.every((p) => owned.includes(p));   // only today's squad can be changed here
   // the bench you chose for a gameweek (reserve keeper, then substitutes in order); the best XI otherwise
   const [benches, setBenches] = useStored<Record<number, number[]>>("squad:bench", {});
   const [sel, setSel] = useState<number | null>(null);
@@ -24,6 +30,7 @@ export default function SquadPitch({ squad, open }: { squad: Player[]; open: num
   const targets = new Set(selected ? squad.filter((p) => swapped(selected.id, p.id)).map((p) => p.id) : []);
   const money = Math.round(10 * (BUDGET + bank - squad.reduce((s, p) => s + p.price, 0))) / 10;
   const problems = full ? squadProblems(squad, bank) : [];
+  const chip = week?.chip ?? null, expected = chipPoints(lineup, excluded, chip);
   const reset = () => { const { [gw]: _, ...rest } = benches; setBenches(rest); };
 
   const swap = (a: number, b: number) => {
@@ -47,7 +54,17 @@ export default function SquadPitch({ squad, open }: { squad: Player[]; open: num
         <div className="seg" aria-label="Gameweek">{open.map((g) => <button key={g} className={g === gw ? "on" : ""} onClick={() => { setGw(g); setSel(null); setAdding(null); }}>GW{g}</button>)}</div>
         {mine && <button className="btn small" onClick={reset}>Back to best XI{best.points - mine.points > 0.05 ? ` (+${fmt(best.points - mine.points)})` : ""}</button>}
       </div>
-      <Pitch lineup={lineup} caption={`GW${gw}: ${fmt(lineup.points)} expected points · £${fmt(money)}m in the bank`}
+      {plan.strategy && (
+        <div className="row" style={{ marginBottom: 10 }}>
+          <div className="seg" aria-label="Squad shown">
+            <button className={planned ? "on" : ""} aria-pressed={planned} onClick={() => { setPlanned(true); setSel(null); setAdding(null); }}>After planned moves</button>
+            <button className={planned ? "" : "on"} aria-pressed={!planned} onClick={() => { setPlanned(false); setSel(null); setAdding(null); }}>Squad as it is</button>
+          </div>
+          {planned && !week && <span className="muted">{plan.failed ? "The planner could not run in this browser." : "Planning…"}</span>}
+        </div>
+      )}
+      <Pitch lineup={lineup} triple={chip === "tc"} fresh={week ? newIn(week) : undefined}
+        caption={`${week ? weekCaption({ ...week, points: expected }) : `GW${gw}: ${fmt(expected)} expected points`} · £${fmt(money)}m in the bank`}
         build={full ? undefined : { squad, onAdd: (pos) => { setSel(null); setAdding(pos); } }}
         edit={{ sel, targets, onPick: choose, onDrop: swap, onDrag: (id) => { setAdding(null); setSel(id); } }} />
       {problems.length > 0 && <p style={{ color: "var(--bad)", margin: "8px 0 0" }}>{problems.join(" · ")}</p>}
@@ -57,8 +74,8 @@ export default function SquadPitch({ squad, open }: { squad: Player[]; open: num
             <div className="row" style={{ gap: 8 }}>
               <PlayerName p={selected} /> <StatusChip p={selected} /> <span className="muted"><TeamShort id={selected.team} /> £{fmt(selected.price)}m</span>
               <span className="spacer" />
-              <button className="btn small" onClick={() => setAdding(adding ? null : selected.pos)}>Replace</button>
-              <button className="btn small" onClick={() => { setSquad(squad.filter((p) => p !== selected).map((p) => p.id)); setSel(null); setAdding(null); }}>Remove</button>
+              {same && <button className="btn small" onClick={() => setAdding(adding ? null : selected.pos)}>Replace</button>}
+              {same && <button className="btn small" onClick={() => { setSquad(squad.filter((p) => p !== selected).map((p) => p.id)); setSel(null); setAdding(null); }}>Remove</button>}
               <button className="btn small" onClick={() => openPlayer(selected.id)}>Details</button>
               <button className="btn small" aria-label="Close" onClick={() => { setSel(null); setAdding(null); }}>✕</button>
             </div>

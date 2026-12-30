@@ -1,6 +1,8 @@
 // Read-only import of an FPL team by its public team id, through the site's relay (/api/fpl/..., see functions/).
 // The public endpoints show the squad as of the last deadline; transfers made since then are private to the owner.
 
+import type { PlayedChip } from "./chips";
+
 export interface ImportedTeam {
   teamId: number;
   name: string;          // team name
@@ -15,6 +17,7 @@ export interface ImportedTeam {
   chip: string | null;
   freeHitReverted: boolean; // Free Hit played in `gw`: squad, bank and captain are the restored pre-Free-Hit ones
   importedAt: string;
+  chips?: PlayedChip[];     // chips played this season, from the public history (absent if it could not be read, or in an older import)
   free?: number;            // free transfers for the next gameweek, from the public history (absent if it could not be read)
 }
 
@@ -42,7 +45,7 @@ interface Picks {
 
 interface History {
   current: { event: number; event_transfers: number }[];
-  chips: { name: string; event: number }[];
+  chips: PlayedChip[];
 }
 
 /** Free transfers available for the gameweek after the last one played: one a week, rolling over up to five. A Wildcard or
@@ -56,6 +59,11 @@ export function freeTransfers(h: History): number {
   return ft;
 }
 
+const history = (teamId: number) => get<History>(`entry/${teamId}/history/`);
+const played = (h: History): PlayedChip[] => h.chips.map(({ name, event }) => ({ name, event }));
+/** The chips a team has played this season. */
+export const chipsPlayed = (teamId: number) => history(teamId).then(played);
+
 /** Load a team's squad from its latest gameweek. `known` = element ids present in the forecast. */
 export async function importTeam(teamId: number, known: Set<number>): Promise<ImportedTeam> {
   const entry = await get<Entry>(`entry/${teamId}/`);
@@ -66,7 +74,7 @@ export async function importTeam(teamId: number, known: Set<number>): Promise<Im
   // gameweek's picks (transfers made ahead of the Free Hit deadline are reverted with it).
   const freeHit = picks.active_chip === "freehit" && gw > 1;
   if (freeHit) picks = { ...(await get<Picks>(`entry/${teamId}/event/${gw - 1}/picks/`)), active_chip: picks.active_chip };
-  const free = await get<History>(`entry/${teamId}/history/`).then(freeTransfers).catch(() => undefined);
+  const past = await history(teamId).catch(() => null);
   const order = [...picks.picks].sort((a, b) => a.position - b.position);
   return {
     teamId,
@@ -82,7 +90,8 @@ export async function importTeam(teamId: number, known: Set<number>): Promise<Im
     chip: picks.active_chip,
     freeHitReverted: freeHit,
     importedAt: new Date().toISOString(),
-    free,
+    free: past ? freeTransfers(past) : undefined,
+    chips: past ? played(past) : undefined,
   };
 }
 

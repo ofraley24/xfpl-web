@@ -19,15 +19,15 @@ export function kitUrl(team: Team | undefined, keeper: boolean): string | null {
 /** Moving players about: `sel` is the chosen player, `targets` the ones he can trade places with. */
 export interface PitchEdit { sel: number | null; targets: Set<number>; onPick: (p: Player) => void; onDrop: (a: number, b: number) => void; onDrag: (id: number | null) => void }
 
-/** `build`: an unfinished squad, shown whole by position with a slot for each player still to pick. */
-export function Pitch({ lineup, fresh, caption, edit, build }: { lineup: GwLineup; fresh?: Set<number>; caption?: string; edit?: PitchEdit;
-  build?: { squad: Player[]; onAdd: (pos: Pos) => void } }) {
+/** `triple`: the captain counts three times. `build`: an unfinished squad, shown whole by position with a slot for each player still to pick. */
+export function Pitch({ lineup, fresh, caption, edit, build, triple }: { lineup: GwLineup; fresh?: Set<number>; caption?: string; edit?: PitchEdit;
+  build?: { squad: Player[]; onAdd: (pos: Pos) => void }; triple?: boolean }) {
   const { d, excluded } = useApp();
   const card = (p: Player, bench?: string) => {
     const fx = p.fixtures.filter((f) => f.gw === lineup.gw);
     const xp = fx.filter((f) => !excluded.has(`${p.id}:${f.fixture}`)).reduce((s, f) => s + f.xp, 0);
     const opp = fx.map((f) => `${d.teams.get(f.opp)?.short ?? "?"} (${f.home ? "H" : "A"})`).join(", ") || "blank";
-    return <Shirt key={p.id} p={p} xp={xp} opp={opp} cap={lineup.captain?.id === p.id} fresh={fresh?.has(p.id) ?? false} bench={bench} edit={edit} />;
+    return <Shirt key={p.id} p={p} xp={xp} opp={opp} cap={lineup.captain?.id === p.id ? (triple ? 3 : 2) : 0} fresh={fresh?.has(p.id) ?? false} bench={bench} edit={edit} />;
   };
   return (
     <div className="pitchwrap">
@@ -118,7 +118,7 @@ function LiveShirt({ p, bench }: { p: LivePlayer; bench?: string }) {
   );
 }
 
-function Shirt({ p, xp, opp, cap, fresh, bench, edit }: { p: Player; xp: number; opp: string; cap: boolean; fresh: boolean; bench?: string; edit?: PitchEdit }) {
+function Shirt({ p, xp, opp, cap, fresh, bench, edit }: { p: Player; xp: number; opp: string; cap: 0 | 2 | 3; fresh: boolean; bench?: string; edit?: PitchEdit }) {
   const { d, openPlayer } = useApp();
   const team = d.teams.get(p.team);
   const src = kitUrl(team, p.pos === "GKP");
@@ -137,12 +137,12 @@ function Shirt({ p, xp, opp, cap, fresh, bench, edit }: { p: Player; xp: number;
       {bench && <div className="benchlbl">{bench}</div>}
       <div className="img">
         {src ? <img src={src} alt={team?.short ?? ""} loading="lazy" draggable={false} /> : <div className="noimg">{team?.short}</div>}
-        {cap && <span className="badge cap">C</span>}
+        {cap > 0 && <span className="badge cap">{cap === 3 ? "TC" : "C"}</span>}
         {flag && <span className={`badge flag ${flag}`} title={p.news}>!</span>}
         {fresh && <span className="badge in">IN</span>}
       </div>
       <div className="nm">{p.name}</div>
-      <div className="info"><b className="num">{fmt(cap ? 2 * xp : xp)}</b> {opp}</div>
+      <div className="info"><b className="num">{fmt(cap ? cap * xp : xp)}</b> {opp}</div>
     </div>
   );
 }

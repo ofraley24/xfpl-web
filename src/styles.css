@@ -515,3 +515,14 @@ table.record tr.all td { border-top: 1px solid var(--text); font-weight: 650; }
 main > .grid > .panel:first-child h1 { margin-bottom: 8px; }
 .chip-guide { margin: 12px 0 0; } .chip-guide div { margin-bottom: 12px; } .chip-guide dt { font-weight: 650; } .chip-guide dd { margin: 2px 0 0; color: var(--muted); max-width: 68ch; }
 .dives { list-style: none; margin: 0; padding: 0; } .dives li { border-top: 1px solid var(--line); padding: 10px 0; margin: 0; }
+
+/* ---- the chips you have, and what the plan does with each */
+.chipsets { display: grid; gap: 12px; margin: 0 0 14px; }
+.chipsets fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px 14px; }
+.chipsets legend { padding: 0; margin-bottom: 6px; color: var(--muted); }
+.chipsets p { margin: 0; font-size: 12.5px; }
+.chipset { display: grid; gap: 3px; align-content: start; font-weight: 600; min-width: 0; }
+.chipset select, .chipset .faint { font-weight: 400; width: 100%; font-size: 13px; }
+.chipset .faint { padding: 6px 0; }
+.chipset.on select { border-color: var(--accent); }
+.planned { display: inline-block; margin-left: 5px; outline: 1.5px solid var(--accent); outline-offset: 3px; border-radius: 3px; }

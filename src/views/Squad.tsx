@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { go } from "../App";
 import { openGws, useApp, useStored, type Derived } from "../data";
-import { importStale, type ImportedTeam } from "../fplTeam";
+import { chipsPlayed, importStale, type ImportedTeam } from "../fplTeam";
+import { usePlan } from "../plan";
 import { squadProblems } from "../squad";
 import { useTeamImport } from "../teamImport";
 import { Notes, TabPanel, Tabs, useTab } from "../ui";
@@ -44,6 +45,15 @@ export default function Squad({ chips }: { chips: boolean }) {
     });
   }, [imported, squad, ids, d]);
 
+  // an import saved before the site read the chips: fetch them once
+  const noChips = imported && !imported.chips ? imported.teamId : null;
+  useEffect(() => {
+    if (noChips === null) return;
+    let on = true;
+    chipsPlayed(noChips).then((chips) => { if (on) setImported((t) => (t?.teamId === noChips ? { ...t, chips } : t)); }).catch(() => {});
+    return () => { on = false; };
+  }, [noChips]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const matchOn = useMemo(() => matchInPlay(official), [official]);
   const [other, setOther] = useTab(["squad", "transfers", "live"] as const, () => (imported && matchOn ? "live" : squad.length === 15 ? "transfers" : "squad"));
   const tab: Tab = chips ? "chips" : other;
@@ -57,6 +67,7 @@ export default function Squad({ chips }: { chips: boolean }) {
   useEffect(() => { if (tab === "live") setLiveOpened(true); }, [tab]);
   const needSquad = squad.length < 15 ? "Import your team above, or pick 15 players under Squad & best XI."
     : problems.length ? `Fix your squad first: ${problems.join(" · ")}.` : null;
+  const plan = usePlan({ squad: needSquad ? null : squad, open, free, made: made.length, imported });
 
   return (
     <div className="grid">
@@ -69,10 +80,10 @@ export default function Squad({ chips }: { chips: boolean }) {
         tabs={TABS.map((t) => (t.id === "live" && matchOn ? { ...t, label: <>Live<span className="tab-dot" title="Matches are being played" /></> } : t))} />
 
       <TabPanel id={tab}>
-        {tab === "squad" && <SquadPitch squad={squad} open={open} />}
+        {tab === "squad" && <SquadPitch squad={squad} open={open} plan={plan} />}
         {tab === "transfers" && (needSquad ? <p className="note">{needSquad}</p>
-          : <TransferPlan squad={squad} open={open} free={free} setFree={setFree} made={made} />)}
-        {tab === "chips" && <Chips squad={needSquad ? null : squad} open={open} />}
+          : <TransferPlan plan={plan} squad={squad} free={free} setFree={setFree} made={made} imported={imported} />)}
+        {tab === "chips" && <Chips squad={needSquad ? null : squad} open={open} plan={plan} imported={imported} />}
         {tab === "chips" && <ChipGuide open={open} />}
         {imported && liveOpened && <div hidden={tab !== "live"}><LivePanel key={imported.teamId} teamId={imported.teamId} /></div>}
         {!imported && tab === "live" && <p className="note">Import your team above to follow its live score, projected final score and mini-league.</p>}
@@ -82,6 +93,8 @@ export default function Squad({ chips }: { chips: boolean }) {
         <Notes>
           <li>The best XI and captain are picked each gameweek from expected points. Drag a player onto another to swap them, or tap one and
             then the other. Your own XI is kept for that gameweek in this browser; transfers and chips always use the best XI.</li>
+          <li>“After planned moves” shows the squad you would have in each gameweek if you follow the Transfers tab, chips included. After the
+            plan's last gameweek the squad is held.</li>
           <li>An import is your squad as of the last deadline: FPL keeps later transfers private, so make those here.</li>
         </Notes>
       )}
@@ -92,13 +105,18 @@ export default function Squad({ chips }: { chips: boolean }) {
             the end counts as a point.</li>
           <li>It buys only fit, probable starters, and uses current prices for buying and selling. Later weeks are less certain: expect
             the plan to change with each forecast, and act on the first week only.</li>
+          <li>Transfers and chips are planned together: the plan stops buying for the gameweeks a Wildcard or Free Hit replaces, and builds a bench
+            for a Bench Boost. A chip about to expire is played where it helps most; one that lasts beyond the plan is saved unless you say
+            otherwise, because a better gameweek may still come. A Wildcard or Free Hit keeps your free transfers.</li>
+          <li>The chips you have used are read from your FPL history on import. A chip you have already activated for the next deadline is private
+            to you, so choose its gameweek yourself.</li>
           <li>The free transfers are worked out from your FPL history on import. Correct them if they are wrong.</li>
         </Notes>
       )}
       {tab === "chips" && (
         <Notes>
-          <li>Free Hit is the best 15 for one gameweek. Wildcard is a 15 to keep, picked for one XI and captain over the gameweeks you
-            choose, plus a tenth of the bench's points, then shown with its best XI each week. Both use fit, probable starters, within
+          <li>Free Hit is the best 15 for one gameweek. Wildcard is a 15 to keep, picked for the best XI and captain in each of the gameweeks you
+            choose, plus a tenth of the bench's points, with its best XI each week. Both use fit, probable starters, within
             your squad's value plus the bank at current prices.</li>
         </Notes>
       )}
