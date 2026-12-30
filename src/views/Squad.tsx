@@ -1,22 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { go } from "../App";
 import { openGws, useApp, useStored, type Derived } from "../data";
 import { chipsPlayed, importStale, type ImportedTeam } from "../fplTeam";
 import { usePlan } from "../plan";
 import { squadProblems } from "../squad";
 import { useTeamImport } from "../teamImport";
 import { Notes, TabPanel, Tabs, useTab } from "../ui";
-import { BY_KEY, pathOf } from "../routes";
 import ChipGuide from "./ChipGuide";
-import Chips from "./Chips";
+import { ChipTable, SquadBuilder } from "./Chips";
 import LivePanel from "./Live";
 import SquadPitch from "./SquadPitch";
 import TransferPlan from "./TransferPlan";
 
 const TABS = [
   { id: "squad", label: "Squad & best XI" },
-  { id: "transfers", label: "Transfers" },
-  { id: "chips", label: "Chips", href: pathOf("chips") },
+  { id: "transfers", label: "Transfers & chips" },
   { id: "live", label: "Live" },
 ] as const;
 
@@ -26,8 +23,7 @@ const matchInPlay = (d: Derived, now = Date.now()) =>
 
 type Tab = (typeof TABS)[number]["id"];
 
-/** `chips`: the chip tab, which has its own address (/fpl-chip-optimiser); the other tabs are #ids of the transfer planner. */
-export default function Squad({ chips }: { chips: boolean }) {
+export default function Squad() {
   const { d, official, squad: ids, bank } = useApp();
   const squad = useMemo(() => ids.map((id) => d.byId.get(id)!).filter(Boolean), [ids, d]);
   // only gameweeks that can still be changed: a locked one stays in the forecast file until the next forecast
@@ -55,13 +51,7 @@ export default function Squad({ chips }: { chips: boolean }) {
   }, [noChips]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const matchOn = useMemo(() => matchInPlay(official), [official]);
-  const [other, setOther] = useTab(["squad", "transfers", "live"] as const, () => (imported && matchOn ? "live" : squad.length === 15 ? "transfers" : "squad"));
-  const tab: Tab = chips ? "chips" : other;
-  const setTab = (t: Tab) => {
-    if (t === "chips") { if (!chips) go("chips"); return; }
-    if (chips) go("squad", `#${t}`);
-    setOther(t);
-  };
+  const [tab, setTab] = useTab<Tab>(["squad", "transfers", "live"], () => (imported && matchOn ? "live" : squad.length === 15 ? "transfers" : "squad"));
   // the live tab stays loaded once opened, so coming back to it does not fetch the whole league again
   const [liveOpened, setLiveOpened] = useState(tab === "live");
   useEffect(() => { if (tab === "live") setLiveOpened(true); }, [tab]);
@@ -72,7 +62,7 @@ export default function Squad({ chips }: { chips: boolean }) {
   return (
     <div className="grid">
       <div className="panel">
-        {chips ? <h1>{BY_KEY.get("chips")!.h1}</h1> : <h2>My squad</h2>}
+        <h2>My squad</h2>
         <ImportPanel imported={imported} setImported={setImported} setFree={setFree} lockedGw={open[0] - 1} />
       </div>
 
@@ -81,10 +71,9 @@ export default function Squad({ chips }: { chips: boolean }) {
 
       <TabPanel id={tab}>
         {tab === "squad" && <SquadPitch squad={squad} open={open} plan={plan} />}
-        {tab === "transfers" && (needSquad ? <p className="note">{needSquad}</p>
-          : <TransferPlan plan={plan} squad={squad} free={free} setFree={setFree} made={made} imported={imported} />)}
-        {tab === "chips" && <Chips squad={needSquad ? null : squad} open={open} plan={plan} imported={imported} />}
-        {tab === "chips" && <ChipGuide open={open} />}
+        {tab === "transfers" && (needSquad ? <><p className="note">{needSquad}</p><SquadBuilder open={open} plan={plan} /></>
+          : <><TransferPlan plan={plan} squad={squad} free={free} setFree={setFree} made={made} imported={imported} /><ChipTable plan={plan} /></>)}
+        {tab === "transfers" && <ChipGuide open={open} />}
         {imported && liveOpened && <div hidden={tab !== "live"}><LivePanel key={imported.teamId} teamId={imported.teamId} /></div>}
         {!imported && tab === "live" && <p className="note">Import your team above to follow its live score, projected final score and mini-league.</p>}
       </TabPanel>
@@ -93,7 +82,7 @@ export default function Squad({ chips }: { chips: boolean }) {
         <Notes>
           <li>The best XI and captain are picked each gameweek from expected points. Drag a player onto another to swap them, or tap one and
             then the other. Your own XI is kept for that gameweek in this browser; transfers and chips always use the best XI.</li>
-          <li>“After planned moves” shows the squad you would have in each gameweek if you follow the Transfers tab, chips included. After the
+          <li>“After planned moves” shows the squad you would have in each gameweek if you follow Transfers & chips. After the
             plan's last gameweek the squad is held.</li>
           <li>An import is your squad as of the last deadline: FPL keeps later transfers private, so make those here.</li>
         </Notes>
@@ -108,16 +97,11 @@ export default function Squad({ chips }: { chips: boolean }) {
           <li>Transfers and chips are planned together: the plan stops buying for the gameweeks a Wildcard or Free Hit replaces, and builds a bench
             for a Bench Boost. A chip about to expire is played where it helps most; one that lasts beyond the plan is saved unless you say
             otherwise, because a better gameweek may still come. A Wildcard or Free Hit keeps your free transfers.</li>
+          <li>Free Hit is the best 15 for one gameweek. Wildcard is a 15 to keep, picked for the best XI and captain in each gameweek left in
+            the plan. Both use fit, probable starters, within your squad's value plus the bank at current prices.</li>
           <li>The chips you have used are read from your FPL history on import. A chip you have already activated for the next deadline is private
             to you, so choose its gameweek yourself.</li>
           <li>The free transfers are worked out from your FPL history on import. Correct them if they are wrong.</li>
-        </Notes>
-      )}
-      {tab === "chips" && (
-        <Notes>
-          <li>Free Hit is the best 15 for one gameweek. Wildcard is a 15 to keep, picked for the best XI and captain in each of the gameweeks you
-            choose, plus a tenth of the bench's points, with its best XI each week. Both use fit, probable starters, within
-            your squad's value plus the bank at current prices.</li>
         </Notes>
       )}
       {tab === "live" && (

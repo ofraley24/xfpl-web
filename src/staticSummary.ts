@@ -94,7 +94,7 @@ export function liveSummary(key: RouteKey, d: SummaryData): string {
       list(multi.map((m: any) => `${esc(m.pl.name)} (${esc(team.get(m.pl.team))}, ${esc(m.pl.pos)}, £${f1(m.pl.price)}m): ${f1(m.xp)} xP`)));
   }
 
-  if (key === "chips" && rows.length) {
+  if (key === "squad" && rows.length) {
     out.push(`<h2>Best Triple Captain picks by gameweek</h2>`, header(fc),
       `<p>The expected points a Triple Captain adds: the best pick in each gameweek, and the next best.</p>`,
       list((fc.gameweeks as number[]).map((g) => ({ g, top: gwRows(fc, g).filter((r) => r.starter).sort((a, b) => b.xp - a.xp).slice(0, 2) })).filter((x) => x.top.length)

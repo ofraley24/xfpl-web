@@ -20,7 +20,7 @@ export interface PlanWeek {
   gw: number;
   chip: Chip | null;
   out: number[]; in: number[];
-  free: number; hit: number;
+  free: number; hit: number;   // the hit counts moves you have already made beyond your free transfers, unless a Wildcard covers them
   squad: Player[];      // the squad you own
   played: Player[];     // the squad that plays: the Free Hit's in its week, otherwise the same
   lineup: GwLineup;
@@ -32,6 +32,8 @@ export interface Plan {
   hits: boolean; setHits: (on: boolean) => void;
   slots: Slot[]; wants: Record<string, Want>; setWant: (key: string, w: Want) => void;
   canPlay: (chip: Chip, gw: number) => boolean;
+  /** Players every Wildcard and Free Hit squad must have, or never pick. */
+  locked: number[]; banned: number[]; choose: (locked: number[], banned: number[]) => void;
   strategy: Strategy | null; failed: boolean;
   weeks: PlanWeek[];      // with the chips; empty until worked out
   base: PlanWeek[];       // the transfers alone
@@ -76,8 +78,8 @@ export function usePlan({ squad, open, free, made, imported }: { squad: Player[]
   const setWant = (key: string, w: Want) => setChosen({ team, want: { ...want, [key]: w } });
   const lastFh = lastFreeHit(played);
 
-  const [locked] = useStored<number[]>("opt:locked", []);
-  const [banned] = useStored<number[]>("opt:banned", []);
+  const [locked, setLocked] = useStored<number[]>("opt:locked", []);
+  const [banned, setBanned] = useStored<number[]>("opt:banned", []);
   const squadKey = squad?.map((p) => p.id).join() ?? "";
   const input = useMemo<StrategyInput | null>(() => {
     if (!squad) return null;
@@ -92,10 +94,11 @@ export function usePlan({ squad, open, free, made, imported }: { squad: Player[]
   }, [d, gws, excluded, squadKey, bank, hits, free, made, slots, wants, lastFh, locked, banned]); // eslint-disable-line react-hooks/exhaustive-deps
   const { strategy, failed } = useStrategy(input);
 
+  const spent = 4 * Math.max(0, made - free);
   const weeksOf = (plan: SeqPlan | null | undefined): PlanWeek[] => (!plan ? [] : plan.weeks.map((w, i) => {
     const own = w.squad.map((id) => d.byId.get(id)!), play = w.freeHit ? w.freeHit.map((id) => d.byId.get(id)!) : own;
     const lineup = bestLineup(play, gws[i], excluded);
-    return { gw: gws[i], chip: w.chip, out: w.out, in: w.in, free: w.free, hit: w.hit, squad: own, played: play, lineup, points: chipPoints(lineup, excluded, w.chip) };
+    return { gw: gws[i], chip: w.chip, out: w.out, in: w.in, free: w.free, hit: w.hit + (i === 0 && w.chip !== "wc" ? spent : 0), squad: own, played: play, lineup, points: chipPoints(lineup, excluded, w.chip) };
   }));
   const weeks = useMemo(() => weeksOf(strategy?.plan), [strategy?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = useMemo(() => weeksOf(strategy?.base), [strategy?.base]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -108,6 +111,7 @@ export function usePlan({ squad, open, free, made, imported }: { squad: Player[]
   return {
     gws, n, lengths, setLength, hits, setHits, slots, wants, setWant,
     canPlay: (chip, gw) => chipSlots(open, played).some((s) => s.chip === chip && want[s.key] !== "used" && playable(s, gw, lastFh)),
+    locked, banned, choose: (l, b) => { setLocked(l); setBanned(b); },
     strategy, failed, weeks, base, at: lookup(weeks), baseAt: lookup(base),
   };
 }

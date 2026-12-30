@@ -122,13 +122,13 @@ export function planStrategy(o: StrategyInput, tell: (s: Strategy) => void): Str
   if (!wanted.length) out.plan = base;
   tell({ ...out });
 
-  /** What a chip adds in a week of a plan, that plan's transfers left as they are (a Wildcard: planned in full). */
+  /** What a chip adds in a week of a plan, that plan's transfers left as they are (a Wildcard: planned in full), hits included. */
   const quick = (chip: Chip, w: number, on: SeqPlan): number | null => {
     if (chip === "wc") { const p = withChips(alone("wc", w)); return p && worth(p) - base.objective; }
     const wk = on.weeks[w], sq = at(wk.squad), plain = weekValue(sq, ev, w, bw);
     if (chip !== "fh") return weekValue(sq, ev, w, bw, chip) - plain;
     const f = freeHit(w);
-    return f && weekValue(at(f), ev, w, bw) - plain;
+    return f && weekValue(at(f), ev, w, bw) - plain + wk.hit;   // the hit it saves is a gain too
   };
 
   if (wanted.length) {
@@ -170,7 +170,9 @@ export function planStrategy(o: StrategyInput, tell: (s: Strategy) => void): Str
     tell({ ...out });
   }
   for (const chip of ["tc", "bb", "fh", "wc"] as const) if (weeks.some((w) => allowed(chip, w))) {
-    out.gains = { ...out.gains, [chip]: weeks.map((w) => (allowed(chip, w) ? quick(chip, w, base) : null)) };
+    // a Free Hit or Wildcard changes which transfers are worth making, and their hits, so those are planned in full
+    const gain = (w: number) => { if (chip !== "fh") return quick(chip, w, base); const p = withChips(alone(chip, w)); return p && worth(p) - base.objective; };
+    out.gains = { ...out.gains, [chip]: weeks.map((w) => (allowed(chip, w) ? gain(w) : null)) };
     tell({ ...out });
   }
   out.done = true;

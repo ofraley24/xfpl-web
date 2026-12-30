@@ -2,3 +2,5 @@
 /google3fd925cb7100730d.html /google-site-verification.txt 200
 # The live score page (live for an hour on 2026-12-19) moved into My squad.
 /fpl-live-score /fpl-transfer-planner#live 301
+# The chip page (on its own 2026-12-29 to 30) is one page with the transfer planner.
+/fpl-chip-optimiser /fpl-transfer-planner#transfers 301
