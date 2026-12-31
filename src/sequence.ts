@@ -5,7 +5,9 @@
 // program (scripts/check-sequence.mjs and check-sequence.py). Plain numbers only, so it runs in a worker and in Node.
 // Chips may be fixed to weeks (`chips`); strategy.ts chooses them. The transfers then allow for each chip: a squad is not
 // judged on a week a Free Hit replaces it, nor on the weeks after a Wildcard, and a Bench Boost week counts the whole bench.
+// Transfers may be fixed too (`locks`, locks.ts): they are made first in their week, hits and all, and the search goes on from there.
 import type { Chip } from "./chips";
+import { ownership, type Move } from "./locks";
 
 export const HIT = 4, MAX_FREE = 5;
 
@@ -30,6 +32,7 @@ export interface SeqInput {
   chips?: (Chip | null)[];        // the chip played in each week
   freeHit?: (number[] | null)[];  // the Free Hit squad for each week that plays one
   wildcard?: number[][][];        // candidate squads for each week that plays a Wildcard
+  locks?: Move[][];               // transfers that must be made, by week
   freeIfWildcard?: number;        // free transfers when the first week plays a Wildcard (moves already made then cost none)
 }
 
@@ -44,7 +47,8 @@ export interface SeqWeek {
   freeHit: number[] | null;   // the squad that plays instead of `squad` in a Free Hit week
 }
 
-export interface SeqPlan { weeks: SeqWeek[]; objective: number }
+/** `failed`: the week whose locked transfers no plan could fit (the money, or three players a club); the plan is then empty. */
+export interface SeqPlan { weeks: SeqWeek[]; objective: number; failed?: number }
 
 /** A squad sorted by position: 0-1 keepers, 2-6 defenders, 7-11 midfielders, 12-14 forwards. */
 interface State { sq: number[]; id: number; bank: number; free: number; acc: number; score: number; prev: State | null; week: SeqWeek | null }
@@ -103,6 +107,33 @@ export function planSequence(o: SeqInput): SeqPlan {
   const start = sorted(o.squad);
   const hold = (sq: number[], from: number) => { let s = 0; for (const w of plays[from]) s += weekValue(sq, ev, w, o.benchWeight, chips[w]); return s; };
 
+  // locked transfers: who must be owned, or not, each week; the money they still need; the hits they will cost, by free transfers now
+  const locks = Array.from({ length: W }, (_, w) => (o.locks?.[w] ?? []).map((m) => ({ out: idx.get(m.out)!, in: idx.get(m.in)! })));
+  const own = ownership(locks), anyLock = locks.some((l) => l.length > 0);
+  const costs = locks.map((l) => l.reduce((s, m) => s + ps[m.in].price - ps[m.out].price, 0));
+  const need = locks.map((_, w) => { let s = 0, most = 0; for (let i = w + 1; i < W; i++) { s += costs[i]; most = Math.max(most, s); } return most; });
+  const kept = (w: number) => chips[w] === "wc" || chips[w] === "fh";   // costs no points and leaves the free transfers as they were
+  const toCome = locks.map((_, w) => Array.from({ length: MAX_FREE + 1 }, (_, f) => {
+    let hit = 0;
+    for (let i = w + 1; i < W; i++) if (!kept(i)) { hit += HIT * Math.max(0, locks[i].length - f); f = Math.min(MAX_FREE, Math.max(0, f - locks[i].length) + 1); }
+    return hit;
+  }));
+  const legal = (sq: number[], bank: number) => {
+    if (bank < 0) return false;
+    const n = new Map<number, number>();
+    for (const i of sq) { const k = (n.get(ps[i].team) ?? 0) + 1; if (k > 3) return false; n.set(ps[i].team, k); }
+    return true;
+  };
+  /** The squad with the player in place `s` replaced, still in order. */
+  const swap = (from: number[], s: number, b: number) => {
+    const sq = from.slice();
+    sq[s] = b;
+    const pos = ps[b].pos, a = [0, 2, 7, 12][pos], z = [2, 7, 12, 15][pos];
+    for (let i = s; i > a && sq[i - 1] > sq[i]; i--) [sq[i - 1], sq[i]] = [sq[i], sq[i - 1]];
+    for (let i = s; i < z - 1 && sq[i + 1] < sq[i]; i++) [sq[i + 1], sq[i]] = [sq[i], sq[i + 1]];
+    return sq;
+  };
+
   // a squad's id: the sum of its players' random tags (whole numbers, so the sum does not depend on the order of the moves)
   let seed = 1;
   const rnd = () => (seed = (seed * 48271) % 2147483647);
@@ -117,12 +148,10 @@ export function planSequence(o: SeqInput): SeqPlan {
 
     const next = [new Map<number, State>()];   // by free transfers, then squad
     const finish = (st: State, sq: number[], id: number, bank: number, out: number[], inn: number[], heldFrom: number) => {
-      // a Wildcard or Free Hit costs no points and leaves the free transfers as they were
-      const kept = chips[w] === "wc" || chips[w] === "fh";
-      const n = out.length, hit = kept ? 0 : HIT * Math.max(0, n - st.free), free = kept ? st.free : Math.min(MAX_FREE, Math.max(0, st.free - n) + 1);
+      const n = out.length, hit = kept(w) ? 0 : HIT * Math.max(0, n - st.free), free = kept(w) ? st.free : Math.min(MAX_FREE, Math.max(0, st.free - n) + 1);
       const fh = chips[w] === "fh" ? sorted(o.freeHit![w]!) : null;
       const wk = weekValue(fh ?? sq, ev, w, o.benchWeight, chips[w]);
-      const acc = st.acc + wk - hit, score = acc + (fh ? heldFrom : heldFrom - wk) + o.freeValue * free;
+      const acc = st.acc + wk - hit, score = acc + (fh ? heldFrom : heldFrom - wk) + o.freeValue * free - toCome[w][free];
       const seen = (next[free] ??= new Map()), old = seen.get(id);
       if (old && old.score >= score) return;
       seen.set(id, { sq, id, bank, free, acc, score, prev: st,
@@ -139,19 +168,25 @@ export function planSequence(o: SeqInput): SeqPlan {
       for (const st of states) finish(st, st.sq, st.id, st.bank, [], [], hold(st.sq, w));
     } else for (const [r, st] of states.entries()) {
       const wide = r < WIDE ? LEVEL : NARROW;   // search widely from the most promising states only
-      finish(st, st.sq, st.id, st.bank, [], [], hold(st.sq, w));
-      let level: { sq: number[]; id: number; bank: number; out: number[]; inn: number[]; v: number }[] = [{ sq: st.sq, id: st.id, bank: st.bank, out: [], inn: [], v: 0 }];
-      const most = Math.min(MAX_FREE, o.hits ? Math.max(st.free, 1) + 2 : st.free);
-      for (let n = 1; n <= most; n++) {
+      let from = { sq: st.sq, id: st.id, bank: st.bank, out: [] as number[], inn: [] as number[], v: 0 };
+      for (const m of locks[w]) from = { sq: swap(from.sq, from.sq.indexOf(m.out), m.in), id: from.id - tag[m.out] + tag[m.in], bank: from.bank + ps[m.out].price - ps[m.in].price,
+        out: [...from.out, m.out], inn: [...from.inn, m.in], v: 0 };
+      // locked moves may leave too little money or four from a club: other moves in the same week must then put that right
+      const done = from.out.length, broken = done > 0 && !legal(from.sq, from.bank);
+      if (!broken) finish(st, from.sq, from.id, from.bank, from.out, from.inn, hold(from.sq, w));
+      let level = [from];
+      const usual = Math.min(MAX_FREE, o.hits ? Math.max(st.free, 1) + 2 : st.free), most = Math.max(usual, broken ? done + 3 : o.hits && done ? done + 1 : 0);
+      for (let n = done + 1; n <= most; n++) {
         const seen = new Map<number, (typeof level)[number]>();
         for (const l of level) {
+          if (!o.hits && n > st.free && legal(l.sq, l.bank)) continue;   // a hit you did not ask for only makes a locked move possible
           const clubs = new Map<number, number>();
           for (const i of l.sq) clubs.set(ps[i].team, (clubs.get(ps[i].team) ?? 0) + 1);
           for (let s = 0; s < 15; s++) {
             const sell = l.sq[s];
-            if (l.inn.includes(sell)) continue;
+            if (l.inn.includes(sell) || own[w].get(sell) === true) continue;
             const room = l.bank + ps[sell].price;
-            const ok = (b: number, max: number) => ps[b].price <= max && !l.sq.includes(b) && !l.out.includes(b)
+            const ok = (b: number, max: number) => ps[b].price <= max && !l.sq.includes(b) && !l.out.includes(b) && own[w].get(b) !== false
               && (ps[b].team === ps[sell].team || (clubs.get(ps[b].team) ?? 0) < 3);
             const tried = new Set<number>();
             const take = (list: number[], max: number, k: number) => { for (const b of list) { if (k <= 0) break; if (ok(b, max)) { tried.add(b); k--; } } };
@@ -162,20 +197,20 @@ export function planSequence(o: SeqInput): SeqPlan {
             for (const b of tried) {
               const id = l.id - tag[sell] + tag[b];
               if (seen.has(id)) continue;
-              const sq = l.sq.slice();
-              sq[s] = b;
-              const pos = ps[b].pos, a = [0, 2, 7, 12][pos], z = [2, 7, 12, 15][pos];
-              for (let i = s; i > a && sq[i - 1] > sq[i]; i--) [sq[i - 1], sq[i]] = [sq[i], sq[i - 1]];
-              for (let i = s; i < z - 1 && sq[i + 1] < sq[i]; i++) [sq[i + 1], sq[i]] = [sq[i], sq[i + 1]];
+              const sq = swap(l.sq, s, b);
               seen.set(id, { sq, id, bank: room - ps[b].price, out: [...l.out, sell], inn: [...l.inn, b], v: hold(sq, w) });
             }
           }
         }
         // money left over is worth something too: rank by points alone, and with two prices for each £0.1m in the bank
-        const all = [...seen.values()], best = top(all, BRANCH, (l) => l.v);
+        const every = [...seen.values()], all = broken ? every.filter((l) => legal(l.sq, l.bank)) : every, best = top(all, BRANCH, (l) => l.v);
         const rich = MONEY.map((m) => top(all, wide, (l) => l.v + m * (W - w) * l.bank));
         new Set([...best, ...rich.flatMap((l) => l.slice(0, 10))]).forEach((l) => finish(st, l.sq, l.id, l.bank, l.out, l.inn, l.v));
         level = [...new Set([...best.slice(0, wide), ...rich.flat()])];
+        if (broken) {   // and go on from the squads still to be put right: the best, and those with the most money
+          const rest = every.filter((l) => !all.includes(l));
+          level.push(...new Set([...top(rest, wide, (l) => l.v), ...top(rest, wide, (l) => l.bank + l.v / 1000)]));
+        }
       }
     }
     // keep the best states, by points alone and with money counted; no more than half with the same number of free transfers
@@ -191,7 +226,9 @@ export function planSequence(o: SeqInput): SeqPlan {
         if (++n >= (m ? B / 2 : B)) break;
       }
     }
+    if (need[w] > 0) top(all.filter((s) => s.bank >= need[w]), B / 2, (s) => s.score).forEach((s) => keep.add(s));   // able to pay for the locked moves to come
     states = [...keep].sort((a, b) => b.score - a.score);
+    if (anyLock && !states.length) return { weeks: [], objective: -Infinity, failed: w };
   }
   const best = states[0], weeks: SeqWeek[] = [];
   for (let s: State | null = best; s?.week; s = s.prev) weeks.unshift(s.week);

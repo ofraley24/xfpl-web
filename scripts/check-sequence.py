@@ -19,6 +19,11 @@ for n, case in enumerate(data["cases"]):
         for w in range(W):
             c[v(X, i, w)] = -bw * ev[i, w]; c[v(S, i, w)] = -(1 - bw) * ev[i, w]; c[v(C, i, w)] = -ev[i, w]
             if not P[i]["buy"]: up[v(IN, i, w)] = 0
+    at = {p["id"]: i for i, p in enumerate(P)}
+    for w, week in enumerate(o.get("locks") or []):   # locked moves: made that week, not undone, and not made sooner
+        for m in week:
+            i, j = at[m["out"]], at[m["in"]]
+            for z in range(W): lo[v(X, i, z)], up[v(X, i, z)], lo[v(X, j, z)], up[v(X, j, z)] = (1, 1, 0, 0) if z < w else (0, 0, 1, 1)
     c[H:H + W] = 4; c[F + W] = -o["freeValue"]; lo[F] = up[F] = o["free"]
     r, col, val, L, U = [], [], [], [], []
     def con(terms, a, b):
@@ -43,6 +48,8 @@ for n, case in enumerate(data["cases"]):
     t = time.time()
     res = milp(c, integrality=integ, bounds=Bounds(lo, up), constraints=LinearConstraint(coo_matrix((val, (r, col)), shape=(len(L), N)).tocsr(), L, U),
                options={"time_limit": limit, "mip_rel_gap": 1e-5})
+    if res.x is None or case["plan"].get("failed") is not None:
+        print(f"{n}: exact {'infeasible' if res.status == 2 else res.message if res.x is None else f'{-res.fun:.2f}'}, search {'found no plan' if case['plan'].get('failed') is not None else case['plan']['objective']}", flush=True); continue
     best, bound = -res.fun, -res.mip_dual_bound
     # recompute the search's own objective, so a scoring mistake there cannot hide
     gaps.append(best - case["plan"]["objective"])

@@ -97,6 +97,8 @@ export default function Squad() {
           <li>Transfers and chips are planned together: the plan stops buying for the gameweeks a Wildcard or Free Hit replaces, and builds a bench
             for a Bench Boost. A chip about to expire is played where it helps most; one that lasts beyond the plan is saved unless you say
             otherwise, because a better gameweek may still come. A Wildcard or Free Hit keeps your free transfers.</li>
+          <li>Lock in any transfer or chip you have decided on, from the plan itself or under “Lock in transfers”. The planner makes it in that gameweek
+            whatever it costs, keeps the player you bought, and plans everything else around it.</li>
           <li>Free Hit is the best 15 for one gameweek. Wildcard is a 15 to keep, picked for the best XI and captain in each gameweek left in
             the plan. Both use fit, probable starters, within your squad's value plus the bank at current prices.</li>
           <li>The chips you have used are read from your FPL history on import. A chip you have already activated for the next deadline is private

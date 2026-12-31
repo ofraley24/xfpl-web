@@ -1,19 +1,14 @@
 // Checks the joint chip and transfer plan (src/strategy.ts) on random squads: every plan is legal, its points add up, and it is
 // never worse than the transfers alone.
 //   node scripts/check-strategy.mjs [squads] [weeks]
+//   node scripts/check-strategy.mjs locks [squads] [weeks]     transfers and chips fixed to gameweeks, some of them impossible to afford
 //   node scripts/check-strategy.mjs exact [squad]     the plan against every timetable of the second set over 3 gameweeks, with and without the Wildcard
 import { readFileSync } from "node:fs";
-import { build } from "esbuild";
-import { mkdtempSync, rmSync } from "node:fs";
-import { pathToFileURL } from "node:url";
-import { join } from "node:path";
+import { loadTs } from "./load-ts.mjs";
 
-const dir = mkdtempSync(join(process.cwd(), "node_modules", ".strategy-"));   // here, so the bundle finds its packages
-const load = async (file) => { const out = join(dir, file.replace(/\W/g, "_") + ".mjs"); await build({ entryPoints: [file], bundle: true, format: "esm", platform: "node", packages: "external", outfile: out }); return import(pathToFileURL(out)); };
-const { planStrategy } = await load("src/strategy.ts"), { chipSlots } = await load("src/chips.ts"), { weekValue } = await load("src/sequence.ts");
-rmSync(dir, { recursive: true });
+const { planStrategy } = await loadTs("src/strategy.ts"), { chipSlots } = await loadTs("src/chips.ts"), { weekValue } = await loadTs("src/sequence.ts");
 
-const [N = "4", WEEKS = "5"] = process.argv.slice(2);
+const LOCKED = process.argv[2] === "locks", [N = "4", WEEKS = "5"] = process.argv.slice(LOCKED ? 3 : 2);
 const fc = JSON.parse(readFileSync("public/data/forecast.json", "utf8"));
 const gws = Array.from({ length: N === "exact" ? 4 : Number(WEEKS) }, (_, i) => fc.deadline_gw + 1 + i);
 const POS = { GKP: 0, DEF: 1, MID: 2, FWD: 3 }, SHAPE = [2, 5, 5, 3];
@@ -72,7 +67,7 @@ if (N === "exact") {
   const w3 = [1, 2, 3], P = players.map((p) => ({ ...p, ev: w3.map((k) => p.ev[k]), xi: w3.map((k) => p.xi[k]) })), g3 = w3.map((k) => gws[k]);
   let sq = randomSquad();
   for (let i = 0; i < Number(process.argv[3] ?? 0); i++) sq = randomSquad();
-  const slots = chipSlots(g3), o = { players: P, ...sq, gws: g3, lastFh: null, free: 2, hits: true, benchWeight: 0.1, freeValue: 1, hitMade: 0, locked: [], banned: [] };
+  const slots = chipSlots(g3), o = { players: P, ...sq, gws: g3, lastFh: null, free: 2, hits: true, benchWeight: 0.1, freeValue: 1, hitMade: 0, locks: g3.map(() => []), locked: [], banned: [] };
   const plan = (want) => { let p; try { planStrategy({ ...o, slots: slots.map((slot) => ({ slot, want: want[slot.chip] ?? "save" })) }, (s) => { if (s.plan) { p = s.plan; throw 0; } }); } catch (e) { if (e !== 0) throw e; } return p; };
   for (const have of [["wc", "fh", "bb", "tc"], ["fh", "bb", "tc"]]) {
   const chosen = plan(Object.fromEntries(have.map((c) => [c, "best"])));
@@ -84,12 +79,35 @@ if (N === "exact") {
   }
   process.exit(0);
 }
-for (let i = 0; i < Number(N); i++) {
+for (let i = 0; LOCKED && i < Number(N); i++) {
+  const sq = randomSquad(), own = sq.squad.map((id) => byId.get(id)), used = new Set(sq.squad), locks = gws.map(() => []);
+  // one or two ordinary moves, and in every other squad the dearest player in place of the cheapest
+  const lock = (w, out, c) => { const p = c.filter((x) => x.pos === out.pos && x.buy && !used.has(x.id))[0]; if (p) { used.add(p.id); locks[w].push({ out: out.id, in: p.id }); } };
+  const w1 = Math.floor(rnd() * gws.length), w2 = Math.floor(rnd() * gws.length), byOwn = [...players].sort((a, b) => b.own - a.own);
+  lock(w1, own[3 + (i % 4)], byOwn.filter((p) => p.price <= own[3 + (i % 4)].price + 10));
+  lock(w2, own[8 + (i % 3)], byOwn.filter((p) => p.price <= own[8 + (i % 3)].price + 15));
+  if (i % 2) lock(2, own[14], [...players].sort((a, b) => b.price - a.price));
+  const wcGw = gws[i % 3 + 1], free = 1 + (i % 4);
+  for (const [label, want] of [["no chips", {}], ["Wildcard fixed", { wc2: wcGw }], ["Free Hit fixed", { fh2: gws[3] }], ["all best", { wc2: "best", fh2: "best", bb2: "best", tc2: "best" }]]) {
+    const slots = chipSlots(gws, ["wildcard", "freehit", "bboost", "3xc"].map((name) => ({ name, event: 10 }))).map((slot) => ({ slot, want: slot.used !== null ? "used" : want[slot.key] ?? "save" }));
+    const o = { players, ...sq, gws, slots, lastFh: 10, free, hits: i % 3 > 0, benchWeight: 0.1, freeValue: 1, hitMade: 0, locks, locked: [], banned: [] };
+    const t = performance.now(), r = planStrategy(o, () => {});
+    check(o, r.plan);
+    locks.forEach((week, w) => week.forEach((m) => {
+      const has = (k, id) => r.plan.weeks[k].squad.includes(id);
+      if (r.dropped.includes(w)) return;
+      for (let k = 0; k < gws.length; k++) if (has(k, m.in) !== (k >= w) || has(k, m.out) !== (k < w)) return fail(`GW${gws[w]} lock not kept in GW${gws[k]}`);
+    }));
+    if (r.chipsFit) for (const [key, gw] of Object.entries(want)) if (typeof gw === "number" && r.plan.weeks[gws.indexOf(gw)].chip !== key.slice(0, 2)) fail(`${key} not played in GW${gw}`);
+    console.log(i, label.padEnd(15), "locks", locks.map((l) => l.length).join("/"), r.dropped.length ? `dropped GW${r.dropped.map((w) => gws[w])}` : "", r.chipsFit ? "" : "chips do not fit", show(r.plan), r.plan.objective.toFixed(1), `${Math.round(performance.now() - t)} ms`);
+  }
+}
+for (let i = 0; !LOCKED && i < Number(N); i++) {
   const sq = randomSquad();
   for (const [label, want, played] of [["defaults", () => undefined, []], ["all best", () => "best", []],
     ["second set, no WC", () => "best", ["wildcard", "freehit", "bboost", "3xc"].map((name) => ({ name, event: 18 })).concat({ name: "wildcard", event: 20 })]]) {
     const slots = chipSlots(gws, played).map((slot) => ({ slot, want: slot.used !== null ? "used" : want(slot) ?? (slot.to <= gws.at(-1) ? "best" : "save") }));
-    const o = { players, ...sq, gws, slots, lastFh: played.some((p) => p.name === "freehit") ? 18 : null, free: 1 + (i % 4), hits: true, benchWeight: 0.1, freeValue: 1, hitMade: 0, locked: [], banned: [] };
+    const o = { players, ...sq, gws, slots, lastFh: played.some((p) => p.name === "freehit") ? 18 : null, free: 1 + (i % 4), hits: true, benchWeight: 0.1, freeValue: 1, hitMade: 0, locks: gws.map(() => []), locked: [], banned: [] };
     const t = performance.now(), times = [];
     const r = planStrategy(o, (s) => times.push(Math.round(performance.now() - t) + (s.plan ? "*" : "")));
     check(o, r.base); check(o, r.plan);

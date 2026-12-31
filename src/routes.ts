@@ -48,7 +48,7 @@ export const ROUTE_META: RouteMeta[] = [
     title: "FPL transfer planner and chip optimiser · QuantFPL",
     description: "Import your FPL team and plan transfers and chips together: which moves to make, whether a hit pays, and when to use your Wildcard, Free Hit, Bench Boost and Triple Captain.",
     h1: "FPL transfer planner and chip optimiser",
-    summary: "Import your FPL team or build one, then plan your transfers and chips together: the best sequence of transfers over the next gameweeks (and whether a hit pays), when to use each chip you have left and how many points it adds, the best Free Hit or Wildcard squad for your budget, and your best XI each week. Follow your live score there too.",
+    summary: "Import your FPL team or build one, then plan your transfers and chips together: the best sequence of transfers over the next gameweeks (and whether a hit pays), when to use each chip you have left and how many points it adds, with any move you have already decided on locked in, the best Free Hit or Wildcard squad for your budget, and your best XI each week. Follow your live score there too.",
   },
   {
     key: "stats", path: "/fpl-player-stats",

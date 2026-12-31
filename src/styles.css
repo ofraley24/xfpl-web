@@ -526,3 +526,14 @@ main > .grid > .panel:first-child h1 { margin-bottom: 8px; }
 .chipset .faint { padding: 6px 0; }
 .chipset.on select { border-color: var(--accent); }
 .planned { display: inline-block; margin-left: 5px; outline: 1.5px solid var(--accent); outline-offset: 3px; border-radius: 3px; }
+
+/* ---- transfers and chips locked into the plan */
+.locks { margin-bottom: 14px; }
+.locks summary { cursor: pointer; margin-bottom: 8px; }
+.locks ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.locks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.locks li .bad, .locks li .faint { flex-basis: 100%; font-size: 13px; }
+.bad { color: var(--bad); }
+.lockbtn { margin-left: 8px; padding: 0 7px; border: 1px solid var(--line-strong); border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; line-height: 20px; cursor: pointer; }
+.lockbtn:hover { border-color: var(--accent); color: var(--accent); }
+.lockbtn.on { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
