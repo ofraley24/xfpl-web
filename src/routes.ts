@@ -59,10 +59,10 @@ export const ROUTE_META: RouteMeta[] = [
   },
   {
     key: "compare", path: "/compare-fpl-players",
-    title: "Compare FPL players side by side · QuantFPL",
-    description: "Compare up to four FPL players side by side: expected points gameweek by gameweek over the range you pick.",
+    title: "FPL player comparison: stats, form and expected points · QuantFPL",
+    description: "Compare up to four FPL players side by side: a radar of strengths and weaknesses, expected points by gameweek, who is likelier to score more, xG, form and shot maps.",
     h1: "Compare FPL players",
-    summary: "Put up to four players side by side and see their expected points gameweek by gameweek.",
+    summary: "Put up to four players side by side: expected points and fixtures gameweek by gameweek, the chance each one scores the most, a web of strengths and weaknesses against others in the same position, where the points come from, this season's underlying stats, recent form and shot maps.",
   },
   {
     key: "table", path: "/premier-league-predicted-table",

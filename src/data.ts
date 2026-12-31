@@ -162,6 +162,7 @@ export interface AppState {
   openPlayer: (id: number) => void;
   compare: number[];
   toggleCompare: (id: number) => void;
+  setCompare: (ids: number[]) => void;
   squad: number[];
   setSquad: (ids: number[]) => void;
   bank: number;

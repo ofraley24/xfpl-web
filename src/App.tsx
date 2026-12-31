@@ -185,6 +185,7 @@ function Loaded({ d: d0, official: o0, partial, early, route }: { d: Derived; of
     openPlayer: setOpen,
     compare,
     toggleCompare: (id) => setCompare((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id].slice(-4))),
+    setCompare,
     squad: squad.filter((id) => d.byId.has(id)),
     setSquad,
     bank,

@@ -75,3 +75,25 @@ export function gwPmf(p: Player, gw: number, excluded: Set<string>): Pmf | null 
   if (!fx.length || fx.some((f) => !f.pmf)) return null;
   return sumAll(fx.map((f) => f.pmf!));
 }
+
+/** Each score's chance of being the highest of the group, for independent scores. A tie at the top is shared equally, so they add up to 1. */
+export function topChances(ds: Pmf[]): number[] {
+  const at = (d: Pmf, x: number) => d.p[x - d.lo] ?? 0;
+  const lo = Math.min(...ds.map((d) => d.lo)), hi = Math.max(...ds.map((d) => d.lo + d.p.length - 1));
+  const below = ds.map(() => 0), out = ds.map(() => 0);
+  for (let x = lo; x <= hi; x++) {
+    ds.forEach((d, i) => {
+      // ties[k]: k of the others are level on x and the rest are below it
+      let ties = [1];
+      ds.forEach((o, j) => {
+        if (j === i) return;
+        const next = new Array(ties.length + 1).fill(0);
+        ties.forEach((t, k) => { next[k] += t * below[j]; next[k + 1] += t * at(o, x); });
+        ties = next;
+      });
+      out[i] += at(d, x) * ties.reduce((s, t, k) => s + t / (k + 1), 0);
+    });
+    ds.forEach((d, i) => { below[i] += at(d, x); });
+  }
+  return out;
+}

@@ -3,6 +3,7 @@
 // predicted table and the track record. Used only by vite.config.ts (pages()); React replaces it on load.
 // Pure: the caller reads public/data/*.json and passes the parsed objects (null when a file is missing).
 import { CHIP_GUIDE, CHIP_RULES } from "./chipGuide";
+import { suggestions } from "./compareIdeas";
 import type { RouteKey } from "./routes";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -101,6 +102,19 @@ export function liveSummary(key: RouteKey, d: SummaryData): string {
         .map((x) => `Gameweek ${x.g}: ${x.top.map((r) => `${esc(r.name)} v ${esc(r.opp)}, ${f1(r.xp)}`).join("; ")}`), false),
       `<h2>When to use each chip</h2>`, `<p>${esc(CHIP_RULES)}</p>`,
       ...CHIP_GUIDE.map((c) => `<h3>${esc(c.name)}</h3><p>${esc(c.text)}</p>`));
+  }
+
+  if (key === "compare" && rows.length) {
+    // the comparisons the page suggests: at each position, the two highest projections at about the same price
+    const horizon: number[] = fc.gameweeks.slice(0, 6), a = horizon[0], z = horizon[horizon.length - 1];
+    const xp = (pl: any) => pl.fixtures.filter((f: any) => f.gw >= a && f.gw <= z).reduce((s: number, f: any) => s + (f.full?.xp ?? f.xp), 0);
+    const say = (pl: any) => `${esc(pl.name)} (£${f1(pl.price)}m) ${f1(xp(pl))}`;
+    const next = new Map(rows.map((r) => [r.name + r.pos, r]));
+    out.push(`<h2>FPL comparisons for gameweeks ${a}–${z}</h2>`, header(fc),
+      list(suggestions(fc.players, a, z, xp).map(([p, q]) => {
+        const g = [p, q].map((x) => next.get(x.name + x.pos)).filter((r) => r) as Row[];
+        return `${esc(p.name)} v ${esc(q.name)}: ${say(p)}, ${say(q)} expected points${g.length === 2 ? `; chance of 10 or more in gameweek ${gw}: ${pct(g[0].p10)} and ${pct(g[1].p10)}` : ""}`;
+      }), false));
   }
 
   if (key === "events" && rows.length) {

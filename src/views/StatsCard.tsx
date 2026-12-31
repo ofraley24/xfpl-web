@@ -70,6 +70,8 @@ export function ShotMap({ shots, small = false }: { shots: StatPlayer["shots"]; 
   // Understat coordinates: X 0..1 along the pitch (1 = the goal line shot at), Y 0..1 across. Metres here; the last 32 m are shown, longer shots on the edge.
   const W = 68, H = 32, at = (x: number, y: number) => [y * W, Math.min((1 - x) * 105, H - 0.6)] as const;
   const goals = shots.filter((s) => s[3] === "G").length, xg = shots.reduce((a, s) => a + s[2], 0);
+  // a shot without a recorded place (0, 0) counts in the totals but is not drawn: it would sit in the corner
+  const placed = shots.filter((s) => s[0] || s[1]), rest = shots.length - placed.length;
   const NAME: Record<string, string> = { G: "goal", S: "saved", M: "missed", B: "blocked", P: "hit the post" };
   return (
     <div>
@@ -79,14 +81,14 @@ export function ShotMap({ shots, small = false }: { shots: StatPlayer["shots"]; 
           <path d={`M ${W / 2 - 7.3} 16.5 A 9.15 9.15 0 0 0 ${W / 2 + 7.3} 16.5`} />
           <line x1={W / 2 - 3.66} x2={W / 2 + 3.66} y1={0} y2={0} stroke="var(--text)" strokeWidth={0.8} />
         </g>
-        {[...shots].sort((a, b) => Number(a[3] === "G") - Number(b[3] === "G")).map((s, i) => {
+        {[...placed].sort((a, b) => Number(a[3] === "G") - Number(b[3] === "G")).map((s, i) => {
           const [x, y, sxg, res, minute, gw, pen] = s, [cx, cy] = at(x, y), r = 0.5 + 2 * Math.sqrt(sxg), goal = res === "G";
           const look = { fill: goal ? "var(--accent)" : "transparent", fillOpacity: 0.85, stroke: goal ? "var(--accent)" : "var(--series-1)", strokeWidth: 0.28, strokeOpacity: goal ? 1 : 0.8 };
           const title = <title>{`${pen ? "Penalty" : `GW${gw}, ${minute}'`}: ${NAME[res]}, ${sxg.toFixed(2)} xG`}</title>;
           return pen ? <rect key={i} x={cx - 1.4} y={cy - 1.4} width={2.8} height={2.8} {...look}>{title}</rect> : <circle key={i} cx={cx} cy={cy} r={r} {...look}>{title}</circle>;
         })}
       </svg>
-      {!small && <div className="muted" style={{ fontSize: 12.5 }}>{goals} goals from {xg.toFixed(1)} xG, {(xg / shots.length).toFixed(2)} a shot</div>}
+      {!small && <div className="muted" style={{ fontSize: 12.5 }}>{goals} goals from {xg.toFixed(1)} xG, {(xg / shots.length).toFixed(2)} a shot{rest > 0 && <span className="faint"> ({rest} with no recorded place not drawn)</span>}</div>}
     </div>
   );
 }
