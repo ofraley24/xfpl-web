@@ -146,6 +146,15 @@ export function useStored<T>(key: string, initial: T): [T, (v: T | ((old: T) => 
   return [v, setV];
 }
 
+/** Drop stored values. A mounted `useStored` keeps its own copy, so remount whatever still shows them. */
+export function forgetStored(keys: string[]) {
+  try {
+    keys.forEach((k) => localStorage.removeItem(`xfpl:${k}`));
+  } catch {
+    /* storage unavailable: nothing was kept */
+  }
+}
+
 // ---------------------------------------------------------------- app-wide context
 export interface EarlyOffer { note: EarlyNote; on: boolean; busy: boolean; err: boolean; set: (on: boolean) => void }
 export interface AppState {

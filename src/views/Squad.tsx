@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { openGws, useApp, useStored, type Derived } from "../data";
+import { forgetStored, openGws, useApp, useStored, type Derived } from "../data";
 import { chipsPlayed, importStale, type ImportedTeam } from "../fplTeam";
 import { usePlan } from "../plan";
 import { squadProblems } from "../squad";
@@ -23,7 +23,19 @@ const matchInPlay = (d: Derived, now = Date.now()) =>
 
 type Tab = (typeof TABS)[number]["id"];
 
+/** All that is kept about your team besides the squad and its budget: the import, free transfers, chip choices, locked-in
+ *  transfers, your own XIs and the mini-league. Display settings and the players to always or never pick are not the team's. */
+const TEAM_KEYS = ["fpl:import", "fpl:free", "chip:want", "plan:locks", "squad:bench", "live:league"];
+
+/** My squad. Forgetting the team empties the squad and starts the page afresh, so nothing of it stays on screen. */
 export default function Squad() {
+  const { setSquad, setBank } = useApp();
+  const [round, setRound] = useState(0);
+  const forget = () => { forgetStored(TEAM_KEYS); setSquad([]); setBank(0); setRound((r) => r + 1); };
+  return <SquadPage key={round} forget={forget} />;
+}
+
+function SquadPage({ forget }: { forget: () => void }) {
   const { d, official, squad: ids, bank } = useApp();
   const squad = useMemo(() => ids.map((id) => d.byId.get(id)!).filter(Boolean), [ids, d]);
   // only gameweeks that can still be changed: a locked one stays in the forecast file until the next forecast
@@ -63,7 +75,7 @@ export default function Squad() {
     <div className="grid">
       <div className="panel">
         <h2>My squad</h2>
-        <ImportPanel imported={imported} setImported={setImported} setFree={setFree} lockedGw={open[0] - 1} />
+        <ImportPanel imported={imported} setImported={setImported} setFree={setFree} forget={forget} lockedGw={open[0] - 1} />
       </div>
 
       <Tabs label="My squad" value={tab} onChange={setTab}
@@ -119,8 +131,8 @@ export default function Squad() {
 }
 
 /** Import an FPL team by its public id (read-only, as of the last deadline). */
-function ImportPanel({ imported, setImported, setFree, lockedGw }: { imported: ImportedTeam | null; setImported: (t: ImportedTeam | null) => void; setFree: (n: number) => void; lockedGw: number }) {
-  const { d } = useApp();
+function ImportPanel({ imported, setImported, setFree, forget, lockedGw }: { imported: ImportedTeam | null; setImported: (t: ImportedTeam | null) => void; setFree: (n: number) => void; forget: () => void; lockedGw: number }) {
+  const { d, squad } = useApp();
   const [id, setId] = useState(imported ? String(imported.teamId) : "");
   const [editing, setEditing] = useState(false);
   const { busy, err, setErr, run: load } = useTeamImport(setImported, setFree);
@@ -148,7 +160,7 @@ function ImportPanel({ imported, setImported, setFree, lockedGw }: { imported: I
           onKeyDown={(e) => e.key === "Enter" && run()} style={{ width: 170 }} />
         <button className="btn primary" onClick={run} disabled={busy}>{busy ? "Importing…" : "Import my team"}</button>
         {imported && <button className="btn small" onClick={() => { setEditing(false); setErr(null); setId(String(imported.teamId)); }}>Cancel</button>}
-        {imported && <button className="btn small" onClick={() => { setImported(null); setEditing(false); setId(""); }}>Forget team</button>}
+        {(imported || squad.length > 0) && <button className="btn small" onClick={forget}>{imported ? "Forget team" : "Clear squad"}</button>}
         {err && <span style={{ color: "var(--bad)" }}>{err}</span>}
       </div>
       <p className="faint" style={{ margin: "8px 0 0", fontSize: 12 }}>The number in the address of your FPL Points page: fantasy.premierleague.com/entry/<b>1234567</b>/event/…</p>
